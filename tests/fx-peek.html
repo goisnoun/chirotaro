@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- 確認用：演出の途中で止めて見る。index.html を 390×844 の枠で開き、記録（__chiro.log）に at が n 回目に出た瞬間に
+     進行を止め、動いているアニメーションを t ミリ秒の位置に合わせて静止させる。
+     例：tests/fx-peek.html?q=oni%3Dblue%26auto%3D124&at=anim3_pop&n=1&t=250 -->
+<meta charset="utf-8"><style>body{margin:0;background:#333}iframe{border:0;display:block;background:#000}</style>
+<iframe id="f" width="390" height="844"></iframe>
+<script>
+  const p = new URLSearchParams(location.search), f = document.getElementById('f');
+  const at = p.get('at'), n = +(p.get('n') || 1), t = +(p.get('t') || 200);
+  f.src = '../index.html?' + (p.get('q') || '');
+  let seen = 0;
+  const iv = setInterval(() => {
+    const w = f.contentWindow;
+    if (!w || !w.__chiro) return;
+    clearInterval(iv);
+    w.__chiro.onMark = e => {
+      if (e.type !== at || ++seen !== n) return;
+      w.setTimeout = () => 0;            // 進行を止める
+      Promise.resolve().then(() => { for (const a of w.document.getAnimations()) { a.pause(); a.currentTime = t; } });
+    };
+  }, 1);
+</script>

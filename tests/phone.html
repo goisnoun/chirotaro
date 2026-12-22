@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<!-- 確認用：スマホ縦の大きさ（既定 390×844）の枠で index.html を開く。例：tests/phone.html?w=390&h=844&q=oni=blue -->
+<meta charset="utf-8"><style>body{margin:0;background:#333}iframe{border:0;display:block;background:#000}</style>
+<iframe id="f"></iframe>
+<script>
+  const p = new URLSearchParams(location.search), f = document.getElementById('f');
+  f.width = p.get('w') || 390; f.height = p.get('h') || 844;
+  f.src = '../index.html?' + (p.get('q') || '');
+</script>

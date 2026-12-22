@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0b1a">
+<title>チロ太郎</title>
+<meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+
+<!-- ===== タイトル ===== -->
+<section id="screen-title" class="screen">
+  <div class="title-box">
+    <p class="title-sub">サイコロ3こで おにたいじ</p>
+    <h1 class="title-logo">チロ太郎</h1>
+    <div class="title-art" aria-hidden="true">
+      <img class="t-oni red" src="assets/oni/oni-red-flipped.png" alt="">
+      <img class="t-oni blue" src="assets/oni/oni-blue-transparent.png" alt="">
+      <div class="t-party">
+        <img src="assets/sprites/inu-front-1.png" alt=""><img src="assets/sprites/saru-front-1.png" alt=""><img src="assets/sprites/kiji-front-1.png" alt=""><img src="assets/sprites/momotaro-front-1.png" alt="">
+      </div>
+    </div>
+    <button id="btn-start" class="win-btn big">▶ たたかう</button>
+    <p class="title-note">お椀とサイコロ3こを よういしてね</p>
+  </div>
+
+  <!-- 戦い決定ルーレット（どちらも一行は攻撃。赤鬼＝奪って攻撃／青鬼＝奪って回復） -->
+  <div id="roulette" class="roulette" hidden>
+    <div class="rl-head win">どっちの おにと たたかう？</div>
+    <div class="rl-cards">
+      <div id="rl-red" class="rl-card red"><img src="assets/oni/oni-red-flipped.png" alt=""><b>あかおに</b><small>目を うばって こうげき</small></div>
+      <div id="rl-blue" class="rl-card blue"><img src="assets/oni/oni-blue-flipped.png" alt=""><b>あおおに</b><small>目を うばって かいふく</small></div>
+    </div>
+    <div id="rl-msg" class="rl-msg win" hidden></div>
+    <div id="rl-actions" class="rl-actions"></div>
+  </div>
+</section>
+
+<!-- ===== バトル（縦：カメラ → 実況 → バトルフィールド → コマンド／ステータス） ===== -->
+<section id="screen-battle" class="screen" hidden>
+  <div id="stage" class="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="still" hidden></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます</div>
+    <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
+    <div id="stage-msg" class="stage-msg" hidden></div>
+    <div id="stage-pause" class="stage-pause" hidden></div>
+    <div class="stage-top"><span id="stage-ask" class="stage-ask"></span><button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button></div>
+    <div id="chips" class="chips" hidden></div>
+  </div>
+
+  <div id="talk" class="win talk off">
+    <div id="talk-main" class="talk-main"></div>
+    <div id="talk-sub" class="talk-sub"></div>
+  </div>
+
+  <div id="field" class="field">
+    <div class="ground" aria-hidden="true"></div>
+    <div id="round-tag" class="round-tag">ターン 1</div>
+    <div id="oni" class="oni">
+      <img id="oni-img" src="assets/oni/oni-blue-flipped.png" alt="あおおに">
+      <div class="oni-plate"><span><span id="oni-name">あおおに</span> HP <b id="oni-hp">160</b>/<span id="oni-max">160</span></span><div class="hpbar"><div id="oni-hpfill" class="hpfill"></div></div></div>
+    </div>
+    <div id="party" class="party"></div>
+    <div id="fx" class="fx" aria-hidden="true"></div>
+    <div id="yaku-win" class="yaku-win" hidden></div>
+  </div>
+
+  <div class="bottom">
+    <div id="cmd" class="win cmd">
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+    <div id="stat" class="win stat"></div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="result" class="result" hidden>
+    <div class="result-box win">
+      <div id="result-title" class="result-title"></div>
+      <p id="result-text" class="result-text"></p>
+      <div class="result-btns">
+        <button id="btn-again" class="win-btn">▶ もういちど（ルーレットから）</button>
+        <button id="btn-title" class="win-btn">▶ タイトルへ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 目を手で入力（カメラが使えないとき／?manual） -->
+  <div id="manual" class="manual" hidden>
+    <div class="manual-box win">
+      <div class="manual-title">サイコロの目を えらんでね</div>
+      <div id="manual-rows"></div>
+      <div class="manual-btns"><button id="manual-ok" class="win-btn" disabled>▶ けってい</button><button id="manual-cancel" class="win-btn">やめる</button></div>
+    </div>
+  </div>
+</section>
+
+<pre id="test-out" hidden></pre>
+<script src="vision.js?v=1"></script>
+<script src="rules.js?v=1"></script>
+<script src="battle.js?v=4"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- 確認用：index.html?manual&oni=blue|red を画面のボタンで操作して（振ったらタップ → 目を入力 → こうげき／おにの ばん）、
+     鬼が一行の目から3つ奪うところ（ステータス行の奪われた印・鬼HP・一行HP・上のウィンドウ）を記録する。
+     使い方：tests/steal-check.html?oni=red&rolls=662,234,635,234,oni 。結果は下の <pre> と、サーバーのログ（/__report?…）に出す -->
+<meta charset="utf-8"><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
+<script>
+  const oni = new URLSearchParams(location.search).get('oni') || 'blue';
+  const f = document.getElementById('f'), out = document.getElementById('out'), rec = [];
+  f.src = `../index.html?manual&oni=${oni}&fast`;
+  const d = () => f.contentDocument, q = s => d().querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(40); } throw new Error('timeout'); };
+  const btn = label => [...d().querySelectorAll('#cmd-list button')].find(b => b.textContent.includes(label));
+  const buttons = () => [...d().querySelectorAll('#cmd-list button')].map(b => b.textContent);
+  const rows = () => [...d().querySelectorAll('.stat-row')].map(x => {
+    const dice = [...x.querySelectorAll('.sd')].map(s => (s.classList.contains('stolen') ? '✕' : '') + s.querySelector('svg').getAttribute('aria-label')).join('');
+    return `${x.querySelector('.st-name').textContent} HP${x.querySelector('.st-hp b').textContent} ${dice}`.trim();
+  });
+  const oniHp = () => q('#oni-hp').textContent;
+  // ?rolls=234,614,625,632,oni,… （仲間の目を順に。oni は鬼の番で「おにの ばん」を押す）
+  const rolls = (new URLSearchParams(location.search).get('rolls') || '234,614,625,632,oni').split(',').map(x => x === 'oni' ? 'oni' : x.split('').map(Number));
+  const rowsFull = () => [...d().querySelectorAll('.stat-row')].map(x => [x.querySelector('.st-name').textContent, x.querySelector('.st-sum').textContent, x.querySelector('.st-bonus').textContent, x.querySelector('.st-chain svg') ? '⇧' : ''].join(' ').trim());
+  f.onload = async () => {
+    try {
+      q('#btn-start').click();
+      (await until(() => q('#rl-go'))).click();
+      await until(() => btn('振ったら'));
+      for (const r of rolls) {
+        const nx = await until(() => btn('振ったら') || btn('おにの ばん') || btn('つぎへ'));
+        const turn = q('#party .member.now') ? q('#party .member.now').dataset.id : q('#oni.now') ? 'oni' : '?';
+        if (r === 'oni') {
+          const before = { oniHp: oniHp(), buttons: buttons() };
+          nx.click();
+          await until(() => d().querySelector('.sd.stolen'));
+          const stolenSeen = rows();
+          await until(() => btn('振ったら') || btn('つぎへ') || btn('けっか'), 20000);
+          rec.push({ turn, before, stolenSeen, after: { oniHp: oniHp(), rows: rows(), top: q('#talk').classList.contains('off') ? '(非表示)' : q('#talk').innerText.replace(/\n/g, ' | '), result: q('#yaku-win').hidden ? '' : q('#yaku-win').textContent } });
+          continue;
+        }
+        nx.click();
+        (await until(() => btn('目を入力'))).click();
+        r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click());
+        q('#manual-ok').click();
+        (await until(() => btn('こうげき'))).click();
+        await until(() => btn('振ったら') || btn('おにの ばん') || btn('つぎへ') || btn('けっか'), 15000);
+        rec.push({ turn, dice: r.join(''), oniHp: oniHp(), rows: rowsFull(), momo: q('#m-bonus').hidden ? '' : q('#m-bonus').textContent, top: q('#talk').classList.contains('off') ? '(非表示)' : q('#talk').innerText.replace(/\n/g, ' | ') });
+      }
+    } catch (e) { rec.push({ error: String(e) }); }
+    out.textContent = JSON.stringify(rec);
+    new Image().src = '/__report?' + encodeURIComponent(out.textContent);
+  };
+</script>
