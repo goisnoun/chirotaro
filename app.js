@@ -53,7 +53,7 @@
     if (FORCE_ONI) return startBattle(FORCE_ONI);
     show('screen-title');
     $('rank-cards').innerHTML = Object.keys(B.ONI).map(k => `<button class="rank-card ${k}" data-oni="${k}"><img src="${ONI_IMG[k]}" alt=""><b>${B.ONI[k].name}</b>` +
-      `<small>HP ${B.ONI[k].hp}</small><span class="rank-rate">討伐確率 <em>${B.ONI[k].rate}%</em></span></button>`).join('');
+      `<small>HP ${B.ONI[k].hp}</small><span class="rank-rate">討伐確率 <em>${B.ONI[k].rate}%</em></span><span class="rank-copy">10組 いどんで<br>勝てるのは ${B.ONI[k].rate / 10}組</span></button>`).join('');
     for (const b of $('rank-cards').querySelectorAll('button')) b.onclick = () => startBattle(b.dataset.oni);
     $('rank').hidden = false;
     autoClick($('rank-cards').querySelector('button'));
@@ -87,12 +87,14 @@
   const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png', red: 'assets/oni/oni-red-flipped.png' };
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
   let dispParty = 0;         // 画面に出している一行の共有HP（鬼の反撃が当たった瞬間に減らす）
+  // 公正さの記録（結果画面に出す）：読み取れた目を捨てて読み直した回数と、手で入れた目を使ったか（使った試合は「れんしゅう」）
+  let rereadCount = 0, practice = false;
   let dispRound = 1;         // 画面に出しているターン（鬼の番の演出中は、まだその周のまま）
 
   function startBattle(kind) {
     $('rank').hidden = true;
     S = B.create({ oni: kind });
-    dispHp = S.oniHp; dispParty = S.hp;
+    dispHp = S.oniHp; dispParty = S.hp; rereadCount = 0; practice = false;
     $('oni-max').textContent = S.oniMax;
     $('oni-img').src = ONI_IMG[S.oniKind]; $('oni-img').alt = oniName();
     $('oni-name').textContent = oniName();
@@ -269,8 +271,11 @@
     renderChips(cur);
     setCmd(title, [{ label: 'よみとり中…', disabled: true }].concat(MANUAL ? [manualBtn] : []));
   }
+  // 読み取れた目を捨てるところ（再読み取りボタン・映像のタップ・タップを消す）で呼ぶ。まだ読めていないときの撮り直しは数えない
+  function countReread() { if (confirmed) { rereadCount++; mark('reread', { count: rereadCount }); } }
   function reread() {
     if (!reading()) return;
+    countReread();
     confirmed = null; stable = null; latest = null; unknownSince = 0; held = null;
     leaveStill(); vote.reset(); stab.reset();
     rereads++;
@@ -333,6 +338,7 @@
   // 1. 家来が溜める（きびだんごを食べる）。1・1・1 なら即勝ち（battle.js の PARTY_PINZORO_WINS）
   async function act(vals) {
     if (phase !== 'reading') return;
+    if (confirmed && confirmed.dice.some(d => d.manual)) practice = true; // 手入力・「？」の目を選んだとき
     busy('🍡 パワーを ためている…');
     const ev = B.roll(S, vals);
     rowBackup = null;
@@ -562,6 +568,13 @@
     setCmd(party ? 'しょうり！' : 'まけ…', [{ label: 'けっかを みる', act: showResult }]);
     setTimeout(() => { if (phase === 'over' && $('result').hidden) showResult(); }, T(1800));
   }
+  // 結果の煽り文句。「イカサマなし」は手入力なしで勝ったときだけ
+  function resultCopy(party) {
+    if (!party) return S.why === 'reddango' ? '3人そろって 赤きびだんご…<br>そんなところまで 息ぴったりか！' : '3人で ひとつの いのちが つきた…<br>君たちの きずなは こんなものか？';
+    if (S.oniKind === 'red') return '君たちの 出目が おにを たおした！<br>だが あおおには こんなもんじゃない…';
+    if (practice) return 'れんしゅうで あおおにを たおした！<br>つぎは 君たちの サイコロで 本番だ！';
+    return `討伐確率${B.ONI.blue.rate}%を 君たちは こえた！<br>イカサマなし、全員で つかんだ 勝利！`;
+  }
   function showResult() {
     if (phase !== 'over') return;
     const party = S.winner === 'party';
@@ -569,9 +582,11 @@
     $('result').className = 'result ' + (party ? 'win' : 'lose');
     $('result-title').textContent = party ? 'しょうり！' : 'まけ…';
     const on = oniName();
-    $('result-text').innerHTML = party
-      ? (S.why === 'pinzoro' ? `ピンゾロで いちげきひっさつ！<br>${S.round}ターン目で ${on}を たおした！` : `${S.round}ターン目で ${on}を たおした！`)
-      : S.why === 'reddango' ? `あかい きびだんごを 3つ うばわれた…<br>${on}の のこりHP ${S.oniHp}` : `${S.round}ターン目で 一行が ちからつきた…<br>${on}の のこりHP ${S.oniHp}`;
+    const fact = party
+      ? (S.why === 'pinzoro' ? 'ピンゾロで いちげきひっさつ！<br>' : '') + `${S.round}ターン目で ${on}に 勝利`
+      : `${S.round}ターン目・${on}の のこりHP ${S.oniHp}`;
+    $('result-text').innerHTML = `<b class="result-copy">${resultCopy(party)}</b><small>${fact}</small>`;
+    $('result-fair').innerHTML = (practice ? '<em>れんしゅう</em>手で入れた目を つかった試合' : '<em class="real">リアルサイコロ</em>') + `<span>再読み取り ${rereadCount}回</span>`;
     // ベスト溜め（奪われずに残った合計の1ターン最大）の順位。1位がMVP（1度も攻撃していなければMVPなし）
     $('result-rank').innerHTML = '<div class="rk-head">ベストため</div>' + B.ranking(S).map(x => {
       const mvp = x.rank === 1 && x.best > 0;
@@ -582,7 +597,7 @@
     if (next) $('btn-next').innerHTML = `▶ ${B.ONI.blue.name}に いどむ<small>討伐確率 ${B.ONI.blue.rate}%</small>`;
     if (AUTO) { // ヘッドレス確認用の出力
       const out = $('test-out');
-      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, ranking: B.ranking(S), log: testLog });
+      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, practice, rereadCount, ranking: B.ranking(S), log: testLog });
       document.title = 'DONE ' + S.winner;
     }
   }
@@ -739,6 +754,7 @@
   }
   async function shutter(tapAt) {
     if (shooting || !camera.on || !reading()) return;
+    countReread();
     shooting = true; confirmed = null; held = null;
     const frames = [];
     for (let i = 0; i < SHOT_FRAMES; i++) {
@@ -798,6 +814,7 @@
     const xf = stillXform();
     still.hints.push({ x: (cx - xf.ox) / xf.s, y: (cy - xf.oy) / xf.s });
     if (still.hints.length > DICE) still.hints.shift();
+    countReread();
     held = null; still.reading = null; confirmed = null;
     showStill(); renderRead();
     setTimeout(readStill, 0);
@@ -811,7 +828,7 @@
     const unk = stable && stable.unknown.length > 0;
     shutter(unk ? { fx: fx2, fy } : null);
   });
-  $('btn-clear-taps').onclick = e => { e.stopPropagation(); leaveStill(); confirmed = null; held = null; vote.reset(); stab.reset(); renderRead(); };
+  $('btn-clear-taps').onclick = e => { e.stopPropagation(); countReread(); leaveStill(); confirmed = null; held = null; vote.reset(); stab.reset(); renderRead(); };
   $('btn-debug').onclick = e => { e.stopPropagation(); showDebug = !showDebug; $('btn-debug').textContent = '表示:' + (showDebug ? 'ON' : 'OFF'); if (latest && reading() && !still) draw(latest, video.clientWidth, video.clientHeight); };
   let stageSize = '';
   new ResizeObserver(() => {

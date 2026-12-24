@@ -7,15 +7,16 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
 <!-- ===== タイトル ===== -->
 <section id="screen-title" class="screen">
   <div class="title-box">
-    <p class="title-sub">サイコロ3こで おにたいじ</p>
+    <p class="title-sub">リアルサイコロで ガチ勝負！</p>
     <h1 class="title-logo">チロ太郎</h1>
+    <p class="title-copy">イカサマなしの 鬼ゲーを<br>君たちは クリアできるか！？</p>
     <div class="title-art" aria-hidden="true">
       <img class="t-oni red" src="assets/oni/oni-red-flipped.png" alt="">
       <img class="t-oni blue" src="assets/oni/oni-blue-transparent.png" alt="">
@@ -24,12 +25,12 @@
       </div>
     </div>
     <button id="btn-start" class="win-btn big">▶ たたかう</button>
-    <p class="title-note">お椀とサイコロ3こを よういしてね</p>
+    <p class="title-note"><b>3人の 出目を つなげ！</b><br>前の人より 大きい合計で こうげき 2ばい、3ばい！<br>お椀とサイコロ3こを よういしてね</p>
   </div>
 
   <!-- 鬼の階級えらび（中身は app.js の openRank が battle.js の ONI から作る） -->
   <div id="rank" class="rank" hidden>
-    <div class="rank-head win">どの おにに いどむ？</div>
+    <div class="rank-head win">君たちは どの おにに いどむ？</div>
     <div id="rank-cards" class="rank-cards"></div>
   </div>
 </section>
@@ -79,6 +80,7 @@
     <div class="result-box win">
       <div id="result-title" class="result-title"></div>
       <p id="result-text" class="result-text"></p>
+      <p id="result-fair" class="result-fair"></p>
       <div id="result-rank" class="result-rank"></div>
       <div class="result-btns">
         <button id="btn-next" class="win-btn next" hidden></button>
@@ -102,6 +104,6 @@
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
 <script src="battle.js?v=6"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

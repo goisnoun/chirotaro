@@ -40,14 +40,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: #fff; -webkit-text-stroke: 3px #b3122a; paint-order: stroke fill;
   text-shadow: 0 5px 0 #4a0510, 0 0 24px rgba(255, 90, 90, .5);
 }
-.title-art { position: relative; width: 100%; height: 36dvh; max-height: 330px; margin: 6px 0 14px; }
+.title-copy { margin: 6px 0 0; text-align: center; font-size: 19px; line-height: 1.45; text-shadow: 2px 2px 0 #000; }
+.title-art { position: relative; width: 100%; height: 32dvh; max-height: 330px; margin: 6px 0 14px; }
 .t-oni { position: absolute; bottom: 14%; height: 82%; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
 .t-oni.red { left: -4%; }
 .t-oni.blue { right: -4%; }
 .t-party { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 2%; }
 .t-party img { height: min(13dvh, 110px); image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .6)); }
 #btn-start { max-width: 320px; text-align: center; }
-.title-note { margin: 4px 0 0; font-size: 13px; color: #c9c2e6; font-weight: 500; }
+.title-note { margin: 4px -20px 0; font-size: min(13px, 3.5vw); color: #c9c2e6; font-weight: 500; text-align: center; line-height: 1.6; }
+.title-note b { font-size: 16px; color: #ffd98a; }
 
 /* 階級えらび */
 .rank { position: absolute; inset: 0; background: rgba(5, 4, 15, .93); display: flex; flex-direction: column; justify-content: center; padding: 22px 18px; gap: 14px; z-index: 20; }
@@ -60,6 +62,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rank-card b { font-size: 20px; }
 .rank-card small { font-size: 13px; color: #ddd; }
 .rank-rate { font-size: 14px; white-space: nowrap; }
+.rank-copy { font-size: 13px; line-height: 1.5; color: #ffd98a; }
 .rank-rate em { font-style: normal; font-size: 24px; color: #ffe14d; }
 
 /* ===== バトル画面：縦に カメラ → 実況 → フィールド → 下部2窓 ===== */
@@ -183,11 +186,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* 結果 */
 .result { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 30; }
-.result-box { width: 100%; max-width: 380px; padding: 18px; text-align: center; }
+.result-box { max-height: 100%; overflow-y: auto; width: 100%; max-width: 380px; padding: 18px; text-align: center; }
 .result-title { font-size: 34px; margin-bottom: 8px; }
 .result.win .result-title { color: #ffe14d; } .result.lose .result-title { color: #ff9a9a; }
 .result-text { font-size: 16px; line-height: 1.6; margin: 0 0 10px; }
 
+.result-copy { display: block; }
+.result-text small { font-size: 13px; color: #cfd5ff; }
+.result-fair { margin: 0 0 8px; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; }
+.result-fair em { font-style: normal; padding: 1px 8px; border-radius: 10px; background: #8a93b8; color: #10132e; text-shadow: none; }
+.result-fair em.real { background: #7dff9a; }
 .result-rank { margin: 0 0 10px; }
 .rk-head { font-size: 13px; color: #cfd5ff; }
 .rk-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-bottom: 1px dashed rgba(255, 255, 255, .2); font-size: 16px; }
@@ -232,3 +240,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fx-ring.hit { width: 70px; height: 70px; border-color: #ff5a4f; box-shadow: 0 0 14px #ff5a4f, inset 0 0 10px rgba(255, 120, 100, .7); }
 .fx-pop.note { font-size: 20px; color: #ffd23f; }
 .talk-sub .red { color: #ff7a70; }
+@media (max-height: 700px) { .title-logo { font-size: 54px; } .title-art { height: 26dvh; margin-bottom: 8px; } .title-copy { font-size: 17px; }
+  .result { padding: 8px 14px; } .result-box { padding: 10px 14px; } .result-title { font-size: 28px; margin-bottom: 2px; } .result-text { font-size: 15px; margin-bottom: 6px; } .rk-row img, .rk-row.mvp img { height: 32px; } .result .win-btn { padding: 8px 12px; margin: 6px 0; } }
