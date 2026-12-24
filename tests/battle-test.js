@@ -30,7 +30,7 @@ eq(took([3, 4, 1], [3, 5, 1], [3, 6, 2]), [4, 5, 6], 'ゾロ目27より高いシ
 eq(took([1, 6, 2], [1, 6, 3], [5, 3, 2]), [6, 6, 5], '1が2つあっても（6＋5）×2の目あり');
 
 // 初期値
-eq(['red', 'blue'].map(k => { const s = B.create({ oni: k }); return [s.oniHp, B.ONI[k].rate]; }), [[380, 30], [540, 10]], '赤380・30%／青540・10%');
+eq(['red', 'blue'].map(k => { const s = B.create({ oni: k }); return [s.oniHp, B.ONI[k].rate]; }), [[368, 30], [520, 10]], '赤368・30%／青520・10%');
 eq(B.create({}).hp, 100, '一行の共有HPは100');
 
 // 1ラウンド通し：ダメージは3人の溜め×倍率、奪うのは攻撃のあと、反撃は共有HPへ
@@ -41,7 +41,7 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   eq([s.chain, B.multOf(s), B.current(s)], [2, 3, { who: 'momotaro', kind: 'attack' }], '2つつながって×3、次は桃太郎の号令');
   throws(() => B.steal(s), '攻撃の前には奪えない');
   let e = B.attack(s);
-  eq([e.charge, e.mult, e.dmg, e.to], [36, 3, 108, 272], '(10+12+14)×3＝108');
+  eq([e.charge, e.mult, e.dmg, e.to], [36, 3, 108, 260], '(10+12+14)×3＝108');
   eq(B.current(s), { who: 'oni', kind: 'steal' }, '攻撃のあとで鬼が奪う');
   e = B.steal(s);
   eq([e.dice, e.redDango], [[3, 6, 6], false], '奪う目');
@@ -63,7 +63,7 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
 { // 赤きびだんご
   const s = B.create({}); rolls(s, [1, 6, 6], [2, 1, 5], [1, 1, 3]); B.attack(s);
   const e = B.steal(s);
-  eq([e.redDango, s.over, s.winner, s.why, s.oniHp], [true, true, 'oni', 'reddango', 380 - (14 + 8 + 8)], '3人とも1なら即負け');
+  eq([e.redDango, s.over, s.winner, s.why, s.oniHp], [true, true, 'oni', 'reddango', 368 - (14 + 8 + 8)], '3人とも1なら即負け');
   throws(() => B.counter(s), '即負けのあとは反撃しない');
 }
 { // 反撃は必ず3つの役。HPが残り少なくても次のラウンドは3人とも振って、3人から奪う
@@ -107,19 +107,22 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
 { // ヒフミ：溜め6、その家来は次のラウンドだけ休み
   const s = B.create({ oniHp: 9999 }); eq(rolls(s, [3, 2, 1], [6, 5, 3], [6, 5, 3])[0].tame, 6, 'ヒフミの溜めは6');
   B.attack(s); eq(B.steal(s).picks.length, 3, '出したラウンドは奪われる'); B.counter(s);
-  eq([s.asleep, B.current(s).who], [{ inu: true }, 'kiji'], '次のラウンドは犬が休みで雉から');
-  B.roll(s, [1, 5, 6]); eq(B.reach(s), null, '2人だけなら赤きびだんごのリーチはない'); eq(B.roll(s, [1, 4, 6]).chainUp, false, '直前に振った人と比べる');
-  eq(B.attack(s).charge, 23, '2人ぶんの攻撃'); const e = B.steal(s), hp = s.hp;
-  eq([e.dice, e.redDango], [[6, 6], false], '2人からは大きい目'); const c = B.counter(s);
-  eq([c.value, s.hp, c.yakuId], [12, hp - 12, 'none'], '2個なら合計'); eq([s.asleep, B.current(s).who], [{}, 'inu'], '休みは1回だけ');
+  eq([s.asleep, B.current(s).who, s.rolled.inu.dice, s.rolled.inu.stolen], [{ inu: true }, 'kiji', [3, 2, 1], null], '次のラウンドは犬が休みで雉から。1・2・3は残る');
+  B.roll(s, [1, 5, 6]); eq(B.reach(s), 'saru', '休みの犬の1も数えて猿の番にリーチ'); eq(B.roll(s, [4, 5, 5]).chainUp, true, '直前に振った人（雉12）と比べる');
+  eq(B.attack(s).charge, 30, '休みの犬は攻撃に入らない'); const e = B.steal(s), hp = s.hp;
+  eq([e.dice, e.redDango], [[3, 5, 5], false], '休みの犬の目からも奪う（目あり16）'); const c = B.counter(s);
+  eq([c.value, s.hp], [16, hp - 16], '3つの目で反撃'); eq([s.asleep, B.current(s).who, s.rolled], [{}, 'inu', {}], '休みは1回だけ、目も消える');
 }
-{ // 休みの人の位置・シゴロの休みとの重なり・3人とも休み
+{ // 休みの人の1でも赤きびだんごになる。猿が休みなら雉の番がリーチ
+  const s = B.create({ oniHp: 9999 }); rolls(s, [6, 5, 3], [6, 5, 3], [1, 2, 3]); B.attack(s); B.steal(s); B.counter(s);
+  B.roll(s, [1, 5, 5]); eq(B.reach(s), 'kiji', '猿が休みで1を持っているので雉の番にリーチ'); B.roll(s, [1, 4, 4]); B.attack(s);
+  eq([B.steal(s).redDango, s.why], [true, 'reddango'], '休みの人の1もふくめて3つで負け');
+}
+{ // 休みの人の位置・シゴロの休みとの重なり
   const s = B.create({ oniHp: 9999 }); rolls(s, [4, 5, 6], [6, 5, 3], [1, 2, 3]); B.attack(s); B.rest(s);
   rolls(s, [6, 5, 3], [6, 5, 2]); eq([s.asleep, B.current(s).kind], [{ saru: true }, 'attack'], '最後の猿が休みなら雉のあとに攻撃');
   const u = B.create({ oniHp: 9999 }); rolls(u, [1, 2, 3], [1, 2, 3], [1, 2, 3]); B.attack(u);
   eq(B.steal(u).redDango, true, '3人ヒフミは1が3つなので赤きびだんご');
-  const w = B.create({ oniHp: 9999 }); w.sleepNext = { inu: true, kiji: true }; w.hp = 100; rolls(w, [6, 5, 3], [6, 5, 3], [1, 2, 3]); B.attack(w); B.steal(w); B.counter(w);
-  eq([w.asleep, B.current(w).who], [{}, 'inu'], '3人とも休みになるなら全員起きる');
 }
 print(`battle.js: ${pass} OK / ${fail} NG`);
 if (fail) throw new Error('失敗あり');

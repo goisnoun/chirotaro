@@ -63,15 +63,18 @@
   let S = null;              // battle.js の状態
   let phase = 'off';         // wait（振るのを待つ）／reading（読み取り）／busy（演出中）／over
   let dispHp = 0;            // 画面に出している鬼のHP
+  let auraOn = false;        // ×3がたまっている（桃太郎のオーラ。一斉攻撃に走り出すまで）
   // ステータス行：その周に各キャラが出した目・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
   const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-  function syncRows() { if (S && S.round !== rowsRound) { rows = {}; rowsRound = S.round; } }
+  function syncRows() { if (S && S.round !== rowsRound) {
+    rows = {}; rowsRound = S.round;
+    for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice }; // 休みの人の目（1・2・3）は残る
+  } }
 
   function buildParty() {
-    $('party').innerHTML = [B.HERO].concat(B.PARTY).map(p => `<div class="member" data-id="${p.id}">` + (p.id === B.HERO.id ? '<div id="m-bonus" class="m-bonus" hidden></div>' : '') +
-      (p.id === B.ORDER[B.ORDER.length - 1] ? `<div id="m-reach" class="m-reach" hidden>${die(B.RED_DANGO)}が 出たら<br>マズい！</div>` : '') +
+    $('party').innerHTML = [B.HERO].concat(B.PARTY).map(p => `<div class="member" data-id="${p.id}">` + (p.id === B.HERO.id ? '<div class="m-aura"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="m-bonus" class="m-bonus" hidden></div>' : `<div class="m-reach" role="img" aria-label="1が出たら あぶない" hidden>⚠️${die(B.RED_DANGO)}</div>`) +
       `<img class="spr" src="assets/sprites/${p.sprite}-side-1.png" data-sprite="${p.sprite}" alt="${p.name}"></div>`).join('');
   }
   buildParty();
@@ -84,7 +87,7 @@
   // 画像は先に読んでおく
   for (const p of [B.HERO].concat(B.PARTY)) for (const k of [1, 2]) { const i = new Image(); i.src = `assets/sprites/${p.sprite}-side-${k}.png`; if (k === 1) new Image().src = `assets/sprites/${p.sprite}-front-1.png`; }
 
-  const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png', red: 'assets/oni/oni-red-flipped.png' };
+  const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png?v=2', red: 'assets/oni/oni-red-flipped.png?v=2' };
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
   let dispParty = 0;         // 画面に出している一行の共有HP（鬼の反撃が当たった瞬間に減らす）
   // 公正さの記録（結果画面に出す）：読み取れた目を捨てて読み直した回数と、手で入れた目を使ったか（使った試合は「れんしゅう」）
@@ -104,7 +107,7 @@
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');
     mark('battle_start', { oni: S.oniKind, oniHp: S.oniHp });
-    rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round;
+    auraOn = false; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round;
     talk('', '');
     nextStep();
   }
@@ -122,19 +125,21 @@
     for (const m of document.querySelectorAll('#party .member')) {
       m.classList.toggle('now', who === m.dataset.id && !S.over);
       m.classList.toggle('asleep', isAsleep(m.dataset.id));
+      m.classList.toggle('aura', auraOn && m.dataset.id === B.HERO.id);
     }
     $('oni').classList.toggle('now', who === 'oni' && !S.over);
     // 桃太郎のところに、チェーンで溜まった倍率を「×2」で
     const mb = $('m-bonus');
     mb.hidden = !(S.chain > 0) || S.over;
     mb.textContent = '×' + B.multOf(S);
-    $('m-reach').hidden = phase === 'busy' || !B.reach(S); // 赤きびだんごが2人続いたら、最後の猿のところに出す
-    // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は「💤 おやすみ」。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
+    const danger = phase === 'busy' ? null : B.reach(S); // あと1人で赤きびだんごがそろうとき、最後に振る人の横に出す
+    for (const e of document.querySelectorAll('.m-reach')) e.hidden = e.parentNode.dataset.id !== danger;
+    // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は残っている目と💤。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
-      const zzz = isAsleep(p.id), r = zzz ? null : rows[p.id];
+      const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
       const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
-        `<span class="st-dice">${zzz ? '<span class="st-zzz">💤 おやすみ</span>' : dice}</span><b class="st-sum">${r ? r.tame : ''}</b>` +
+        `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : r ? r.tame : ''}</b>` +
         `<span class="st-chain">${r && r.chain ? `<i aria-label="チェーン">${CHAIN_ARROW}</i>` : ''}</span></div>`;
     }).join('');
   }
@@ -350,6 +355,7 @@
     const ev = B.roll(S, vals);
     rowBackup = null;
     if (ev.chainUp) rows[ev.who].chain = true;
+    if (ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1] && !ev.instant) { auraOn = true; mark('aura', {}); }
     mark('event', { who: ev.who, kind: ev.kind, round: ev.round, dice: ev.dice, sum: ev.sum, tame: ev.tame, yaku: ev.yaku.name, chain: ev.chain, chainUp: ev.chainUp, instant: ev.instant });
     renderAll(ev.who);
     if (ev.chainUp) $('m-bonus').animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: T(450), easing: 'ease-out' });
@@ -475,23 +481,24 @@
   $('field').addEventListener('click', () => { if (yakuSkip) yakuSkip(); });
 
   const COLORS = { inu: ['#fff', '#ffe27a'], saru: ['#ffb347', '#fff1a8'], kiji: ['#7dff9a', '#d8ffb0'] };
-  // 溜め（役の値）と同じ数の きびだんごを、ぱくぱく続けて食べる（頭の上の数字が1つずつ増える）
+  // 溜め（役の値）と同じ数の きびだんごを、桃太郎が上から落とし、家来がぱくぱく続けて食べる（横の数字が1つずつ増える）
   const DANGO_MS = 80, GULP_MAX_MS = 1700; // 1個ごとの間隔。数が多いとき（最大54個）は全体が GULP_MAX_MS に収まるように速くする
   async function gulpFx(who, count) {
     mark('anim_gulp', { who, count });
-    const gap = Math.min(DANGO_MS, GULP_MAX_MS / count);
-    const m = document.querySelector(`#party .member[data-id="${who}"] .spr`), r = rectIn(m);
-    const mouth = { x: r.x + r.w * 0.3, y: r.y + r.h * 0.47 };
-    const num = el('fx-count', mouth.x - r.w * 0.75, r.y + r.h * 0.1, '');
+    const gap = Math.min(DANGO_MS, GULP_MAX_MS / count), sprOf = id => document.querySelector(`#party .member[data-id="${id}"] .spr`);
+    const m = sprOf(who), hero = sprOf(B.HERO.id), r = rectIn(m), h = rectIn(hero);
+    const mouth = { x: r.x + r.w * 0.3, y: r.y + r.h * 0.47 }, hand = { x: h.x + h.w * 0.15, y: h.y + h.h * 0.62 };
+    const num = el('fx-count', mouth.x - r.w * 0.9, r.y + r.h * 0.3, '');
     const munch = m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1, .93)' }, { transform: 'scale(1)' }], { duration: T(DANGO_MS * 2), iterations: Infinity });
-    const eats = [];
+    const toss = hero.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-5px) rotate(-5deg)' }, { transform: 'translateY(0)' }], { duration: T(DANGO_MS * 3), iterations: Infinity });
+    const dx = hand.x - mouth.x, dy = hand.y - mouth.y, fall = 300 + Math.min(260, -dy * 0.8), eats = []; // 遠い人ほど落ちる時間が長い
     for (let k = 0; k < count; k++) {
-      const d = el('fx-ball c' + k % 3, mouth.x, mouth.y), dx = -r.w * (1.3 + Math.random() * 0.7), dy = r.h * (Math.random() * 0.9 - 0.45);
-      eats.push(anim(d, [{ transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.6)`, opacity: 0 }, { transform: `translate(calc(-50% + ${dx * 0.8}px), calc(-50% + ${dy - 14}px)) scale(1.1)`, opacity: 1, offset: 0.3 },
-        { transform: 'translate(-50%,-50%) scale(.35)', opacity: 1 }], 300, { delay: T(k * gap), easing: 'ease-in' }).then(() => { d.remove(); num.textContent = Math.max(+num.textContent, k + 1); }));
+      const d = el('fx-ball c' + k % 3, mouth.x, mouth.y), out = -r.w * (0.25 + Math.random() * 0.45), at = (x, y, s) => `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${s})`;
+      eats.push(anim(d, [{ transform: at(dx, dy, 0.6), opacity: 0, easing: 'ease-out' }, { transform: at(dx + out * 0.6, dy - 12, 1.1), opacity: 1, offset: 0.2, easing: 'ease-in' }, // ぽいっと放る → 落ちる
+        { transform: at(out, -r.h * 0.12, 1.1), opacity: 1, offset: 0.85 }, { transform: at(0, 0, 0.4), opacity: 1 }], fall, { delay: T(k * gap), easing: 'linear' }).then(() => { d.remove(); num.textContent = Math.max(+num.textContent, k + 1); }));
     }
     await Promise.all(eats);
-    munch.cancel();
+    munch.cancel(); toss.cancel();
     num.textContent = count;
     await anim(num, [{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.6)', offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(1.2)' }], 320);
     num.remove();
@@ -523,6 +530,8 @@
       return { id, m, g, at: (deg, dx) => `translate(${tx + (dx || 0)}px, ${ty}px) rotate(${deg}deg) scale(1.15)` };
     });
     for (const x of run) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
+    if (auraOn) run[run.length - 1].g.classList.add('aura-run'); // オーラは走る桃太郎について行く
+    auraOn = false; document.querySelector('#party .member.aura')?.classList.remove('aura');
     await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })));
     const hero = run[run.length - 1];
     await brawlFx(run, o, orc, level);
@@ -567,7 +576,7 @@
     for (const p of puffs) { disc(p.x, p.y, p.r, '#d8c6b6'); disc(p.x - p.r * 0.06, p.y - p.r * 0.13, p.r * 0.87, '#fff7ea'); }
   }
   const easeOut = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
-  // 煙の中でもくもくと袋だたき：煙がわき続け、4人が出たり入ったり、当たるたびに光とドカ・バキ
+  // 煙の中でもくもくと袋だたき：煙がわき続け、4人は中に入ったまま時々1人ずつ飛び出し、当たるたびに光とドカ・バキ
   const BRAWL = { 1: { ms: 1000, size: 0.8, hits: 4 }, 2: { ms: 1350, size: 0.95, hits: 6 }, 3: { ms: 1900, size: 1.12, hits: 9 } }; // 倍率ごとの長さ・煙の大きさ・ヒット数
   const HIT_WORDS = ['ドカ', 'バキ', 'ボカ', 'ドカ', 'ゴン'];
   async function brawlFx(run, o, orc, level) {
@@ -600,14 +609,19 @@
         c.restore();
       }
     })];
-    run.forEach((x, k) => { // 4人が煙から飛び出しては突っこむ（煙の外 → 中 → 反対側）
-      x.g.style.zIndex = k % 2 ? 10 : 8; // 半分は煙の手前、半分は奥
-      const n = level * 2 + 1, fr = [{ transform: x.at(0, 14) }];
-      for (let i = 0; i < n; i++) {
-        const a = -2 + (k * 0.27 + i * 0.36) % 1 * 2.9, d = i % 2 ? 0.35 : 1.3, r = rectIn(x.m); // 鬼は左寄りなので、上〜右下へ飛び出す
-        fr.push({ transform: `translate(${o.x + Math.cos(a) * R * d - r.cx}px, ${cy + Math.sin(a) * R * d * 0.8 - r.cy}px) rotate(${(i % 2 ? 1 : -1) * (18 + k * 7)}deg) scale(1.1)` });
+    const slots = level * 2 + 2; // みんな煙の中。順番に1人ずつ、時々ひょいと外へ飛び出してまた突っこむ
+    run.forEach((x, k) => {
+      x.g.style.zIndex = 8; // 煙の奥
+      const r = rectIn(x.m), t0 = 170 / ms, t1 = 1 - (OUT + 40) / ms; // 煙がふくらんでから、晴れ始めるまで
+      const to = (a, d, deg) => `translate(${o.x + Math.cos(a) * R * d - r.cx}px, ${cy + Math.sin(a) * R * d * 0.8 - r.cy}px) rotate(${deg}deg) scale(1.1)`;
+      const fr = [{ transform: x.at(0, 14) }, { transform: to(k * 1.6, 0.2, 0), offset: t0 }];
+      for (let i = 0; i < slots; i++) {
+        if (i % run.length !== k) continue;
+        const s = t0 + (t1 - t0) * i / slots, w = (t1 - t0) / slots, a = [-1.25, 0.1, -0.6, 0.55][(i * 3 + (i >> 2)) % 4], deg = i % 2 ? 24 : -24;
+        if (i) fr.push({ transform: to(a, 0.3, -deg), offset: s });
+        fr.push({ transform: to(a, 1.42, deg), offset: s + w * 0.4 }, { transform: to(a, 1.42, deg * 1.4), offset: s + w * 0.6 }, { transform: to(a, 0.3, deg), offset: Math.min(t1, s + w) }); // 端数の誤差で t1 を超えると animate がエラーになる
       }
-      ps.push(anim(x.g, fr.concat({ transform: x.at(0, 14) }), ms, { easing: 'linear' }).then(() => { x.g.style.zIndex = x.id === B.HERO.id ? 10 : 9; }));
+      ps.push(anim(x.g, fr.concat({ transform: to(k * 1.6, 0.2, 0), offset: t1 }, { transform: x.at(0, 14) }), ms, { easing: 'linear' }).then(() => { x.g.style.zIndex = x.id === B.HERO.id ? 10 : 9; }));
     });
     $('oni-img').animate([{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-8px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(3deg)' }, { transform: 'translateX(0) rotate(0)' }], { duration: T(150), iterations: Math.round(ms / 150) });
     hit.forEach((h, i) => {

@@ -8,8 +8,7 @@
  *      3人全員から1（赤きびだんご）を奪えたら、その時点で一行の負け。
  *   4. 奪った目で作った役の値で反撃（全体攻撃）。一行の共有HPから引く。0になったら負け。
  *   ・シゴロ：鬼が1回休み（そのラウンドの 3・4 がなくなる。同じラウンドに2人出しても1回分）。
- *   ・ヒフミ：出した家来が次のラウンドを1回休み（振らない・溜めない・奪われない）。
- *     鬼が奪えるのが2個以下のラウンドは役にならず、反撃は目の合計だけ（赤きびだんごもない）。3人とも休みになるときは全員起きて続ける。
+ *   ・ヒフミ：出した家来が次のラウンドを1回休み（振らない・攻撃に入らない）。1・2・3の目は休みのラウンドも残り、鬼はそこからも奪える。
  *   ・チェーン：溜めが、直前に振った人より大きければ1つつながる（最大2つ）。
  *   ・HPは一行で共有。家来が倒れることはない。
  */
@@ -18,8 +17,8 @@
 
   /* ===== 数値（ここを変えるだけで反映される） ===== */
   const ONI = {                // 鬼の階級。行動は同じで、HP と画面に出す討伐確率だけ違う
-    red: { id: 'oni', name: 'あかおに', hp: 380, rate: 30 },
-    blue: { id: 'oni', name: 'あおおに', hp: 540, rate: 10 }
+    red: { id: 'oni', name: 'あかおに', hp: 368, rate: 30 },
+    blue: { id: 'oni', name: 'あおおに', hp: 520, rate: 10 }
   };
   const PARTY_HP = 100;        // 一行の共有HP
   const CHAIN_MULT = [1, 2, 3]; // チェーン 0・1・2 の倍率
@@ -44,10 +43,9 @@
   const SPECIAL = ['pinzoro', 'zorome', 'shigoro']; // 役名ウィンドウを長く出す役
   const sumOf = d => d.reduce((a, b) => a + b, 0);
 
-  // 目の役と値。{ yaku, sum, value }。3個そろっていなければ役なし（目の合計）
+  // 目の役と値。{ yaku, sum, value }
   function calc(dice) {
     const sum = sumOf(dice), N = YAKU_NUM;
-    if (dice.length < 3) return { yaku: { id: 'none', name: '役なし' }, sum, value: sum };
     const y = root.DiceRules.yaku(dice);
     let value = sum;
     if (y.id === 'zorome') value = sum * N.ZOROME_MULT;
@@ -56,10 +54,9 @@
     else if (y.id === 'hifumi') value = N.HIFUMI;
     return { yaku: y, sum, value };
   }
-  // 鬼が奪う目の番号（振った人ぶんの目 → 番号の列）。全員から1を奪えるなら赤きびだんご（即勝ち）、
+  // 鬼が奪う目の番号（3人ぶんの目 → 番号3つ）。全員から1を奪えるなら赤きびだんご（即勝ち）、
   // そうでなければ、できる役の値が一番大きい組み合わせ（同じ値なら先に見つけた方）
   function stealPicks(list) {
-    if (list.length < 3) return list.map(d => d.indexOf(Math.max(...d))); // 役にならないので、それぞれ一番大きい目
     const ones = list.map(d => d.indexOf(RED_DANGO));
     if (ones.every(i => i >= 0)) return ones;
     let best = null, top = -1;
@@ -78,7 +75,7 @@
       best: {},                  // ベスト溜め（一斉攻撃に入れた溜めの1ラウンド最大値）
       round: 1, phase: 'roll',   // roll（家来が振る）→ attack → steal → counter（シゴロが出ていれば attack → rest）
       idx: 0,                    // roll のとき ORDER の何番目か
-      rolled: {},                // この周の目 { who: { dice, yaku, tame（溜め）, stolen（奪われた目の番号） } }
+      rolled: {},                // この周の目 { who: { dice, yaku, tame（溜め）, stolen（奪われた目の番号） } }。休みの人は前の周の 1・2・3（tame 0）
       chain: 0, prevTame: null,
       asleep: {}, sleepNext: {}, // このラウンド／次のラウンドを休む家来 { who: true }（ヒフミ）
       oniRest: false,            // このラウンド鬼が休む（シゴロ）
@@ -96,10 +93,11 @@
     return { who: s.phase === 'attack' ? HERO.id : 'oni', kind: s.phase };
   }
   const awake = s => ORDER.filter(w => !s.asleep[w]); // このラウンドに振る人
-  // 赤きびだんごのリーチ：先に振った2人とも1を出していて、最後の人の番。その人の id（ちがえば null）
+  // 赤きびだんごのリーチ：最後に振る人の番で、ほかの2人（休みで目が残っている人もふくむ）が1を持っている。その番の人の id（ちがえば null）
   function reach(s) {
-    const last = ORDER[ORDER.length - 1];
-    return !s.over && s.phase === 'roll' && ORDER[s.idx] === last && ORDER.slice(0, -1).every(w => s.rolled[w] && s.rolled[w].dice.includes(RED_DANGO)) ? last : null;
+    if (s.over || s.phase !== 'roll') return null;
+    const who = ORDER[s.idx];
+    return ORDER.every(w => w === who || (s.rolled[w] && s.rolled[w].dice.includes(RED_DANGO))) ? who : null;
   }
   function need(s, kind) {
     if (s.over) throw new Error('もう決着しています');
@@ -110,9 +108,10 @@
 
   function skipSleepers(s) { while (s.idx < ORDER.length && s.asleep[ORDER[s.idx]]) s.idx++; }
   function nextRound(s) {
-    s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = {}; s.chain = 0; s.prevTame = null; s.oniRest = false;
-    s.asleep = s.sleepNext; s.sleepNext = {};
-    if (!awake(s).length) s.asleep = {}; // 3人とも休みなら、全員起きて続ける
+    const kept = {}; // 休む人の目（1・2・3）は残す
+    for (const w of ORDER) if (s.sleepNext[w]) kept[w] = Object.assign({}, s.rolled[w], { tame: 0, stolen: null });
+    s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = kept; s.chain = 0; s.prevTame = null; s.oniRest = false;
+    s.asleep = s.sleepNext; s.sleepNext = {}; // 3人とも休みにはならない（全員ヒフミなら1が3つで、先に赤きびだんごの負け）
     skipSleepers(s);
   }
 
@@ -157,13 +156,13 @@
   // 3. 鬼が一人1つずつ奪う
   function steal(s) {
     need(s, 'steal');
-    const from = awake(s), idx = stealPicks(from.map(who => s.rolled[who].dice));
-    const picks = from.map((who, n) => {
+    const idx = stealPicks(ORDER.map(who => s.rolled[who].dice));
+    const picks = ORDER.map((who, n) => {
       const r = s.rolled[who], i = idx[n];
       r.stolen = i;
       return { who, i, v: r.dice[i] };
     });
-    const redDango = picks.length === 3 && picks.every(p => p.v === RED_DANGO);
+    const redDango = picks.every(p => p.v === RED_DANGO);
     const ev = { kind: 'steal', who: 'oni', round: s.round, picks, dice: picks.map(p => p.v), redDango };
     if (redDango) { end(s, 'oni', 'reddango'); return done(s, ev); }
     s.phase = 'counter';
@@ -173,7 +172,7 @@
   // 4. 鬼の反撃（全体攻撃：奪った目の役の値を共有HPから引く）
   function counter(s) {
     need(s, 'counter');
-    const dice = awake(s).map(w => s.rolled[w].dice[s.rolled[w].stolen]), r = calc(dice);
+    const dice = ORDER.map(w => s.rolled[w].dice[s.rolled[w].stolen]), r = calc(dice);
     const from = s.hp;
     s.hp = Math.max(0, from - r.value);
     const ev = { kind: 'counter', who: 'oni', round: s.round, dice, yaku: r.yaku, yakuId: r.yaku.id, special: SPECIAL.includes(r.yaku.id), value: r.value, from, to: s.hp };

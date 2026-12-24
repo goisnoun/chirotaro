@@ -27,16 +27,20 @@
         if (btn('こうげき')) {
           for (const r of d().querySelectorAll('.stat-row')) {
             const x = S.rolled[r.dataset.id];
-            check(r.querySelector('.st-sum').textContent, x ? x.tame : '', r.dataset.id + '溜め');
+            check(r.querySelector('.st-sum').textContent, S.asleep[r.dataset.id] ? '💤' : x.tame, r.dataset.id + '溜め');
             check(r.querySelectorAll('.stolen').length, 0, r.dataset.id + '攻撃の前に奪われている');
           }
           check(q('#m-bonus').hidden ? 1 : q('#m-bonus').textContent.slice(1), S.chain + 1, '倍率');
+          check(!!q('.member.aura'), S.chain === 2, '×3のオーラ');
           btn('こうげき').click(); await until(() => !btn('こうげき')); continue;
         }
         check(d().querySelectorAll('.st-zzz').length, Object.keys(S.asleep).length, 'おやすみの表示');
         const last = S.log[S.log.length - 1], st = S.log[S.log.length - 2];
         if (last && last.kind === 'counter') check(d().querySelectorAll('.stolen').length, st.picks.filter(p => !S.asleep[p.who]).length, '反撃のあとの奪われた印');
-        check(!q('#m-reach').hidden, S.idx === 2 && ['inu', 'kiji'].every(w => S.rolled[w] && S.rolled[w].dice.includes(1)), '赤きびだんごのリーチ表示');
+        const now = q('#party .member.now').dataset.id, warn = d().querySelector('.m-reach:not([hidden])');
+        check(warn ? warn.parentNode.dataset.id : '', ['inu', 'kiji', 'saru'].every(w => w === now || (S.rolled[w] && S.rolled[w].dice.includes(1))) ? now : '', '赤きびだんごのリーチ表示');
+        for (const w in S.asleep) check(d().querySelectorAll(`.stat-row[data-id="${w}"] .sd`).length, 3, '休みの人の目が残る');
+        check(!!q('.member.aura'), S.chain === 2, '×3のオーラ');
         const who = S.round + (q('#party .member.now') || { dataset: {} }).dataset.id;
         btn('よみとる').click();
         (await until(() => btn('目を入力'))).click();
