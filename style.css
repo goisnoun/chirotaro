@@ -69,7 +69,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #screen-battle { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); background: #06060f; }
 
 /* カメラ */
-.stage { position: relative; flex: 0 0 24dvh; border: 2px solid #59607a; border-radius: 6px; overflow: hidden; background: #15161f; }
+/* 高さはいつもテキスト枠の下まで（テキスト枠66px＋すき間6pxを含む） */
+.stage { position: relative; flex: 0 0 calc(24dvh + 72px); border: 2px solid #59607a; border-radius: 6px; overflow: hidden; background: #15161f; }
 .stage video, .stage #overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stage #still { position: absolute; }
 .stage #overlay { pointer-events: none; }
@@ -89,12 +90,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chip-row button.guess { border-color: #ff9f1c; background: #4a3010; }
 .chip-row button.one { color: #ff6b6b; }
 
-/* 読み取り中：下のテキスト枠（66px＋すき間6px）の場所まで広げる */
-#screen-battle.reading .stage { flex-basis: calc(24dvh + 72px); }
-#screen-battle.reading .talk { display: none; }
-
-/* 実況ウィンドウ */
-.talk { flex: 0 0 66px; overflow: hidden; padding: 6px 12px; font-size: 18px; line-height: 1.35; }
+/* テキスト枠：役が出たときだけ、カメラ枠の下の部分に重ねて出す */
+.talk { flex: 0 0 66px; margin-top: -72px; position: relative; z-index: 5; pointer-events: none; overflow: hidden; padding: 6px 12px; font-size: 18px; line-height: 1.35; }
 .talk-main:empty, .talk-sub:empty { display: none; }
 .talk.off { visibility: hidden; }
 .talk-sub { color: #fff; font-size: 14px; }
@@ -130,6 +127,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .oni.now { transform: translateX(10px); }
 /* 桃太郎に溜まった倍率「×2」 */
 .m-bonus { position: absolute; right: 100%; top: 4%; margin-right: -6px; white-space: nowrap; transform-origin: 50% 50%; z-index: 3; font-size: 19px; font-weight: 900; color: #ffe14d; -webkit-text-stroke: 4px #3a2300; paint-order: stroke fill; text-shadow: 0 0 10px rgba(255, 190, 40, .95); animation: mb-glow 1s ease-in-out infinite alternate; pointer-events: none; }
+/* 赤きびだんごのリーチ：猿の横の吹き出し */
+.m-reach { position: absolute; right: 100%; top: 50%; margin-right: 6px; transform: translateY(-50%); z-index: 4; padding: 5px 9px; white-space: nowrap; font-size: 14px; line-height: 1.35; color: #b3122a; background: #fff; border: 3px solid #e0262c; border-radius: 10px; animation: reach .5s ease-in-out infinite alternate; pointer-events: none; }
+.m-reach::after { content: ''; position: absolute; left: 100%; top: 50%; margin-top: -6px; border: 6px solid transparent; border-left: 9px solid #e0262c; border-right: 0; }
+.m-reach .die { width: 22px; height: 22px; vertical-align: -5px; margin-right: 2px; }
+@keyframes reach { to { transform: translateY(-50%) scale(1.07); } }
 @keyframes mb-glow { to { text-shadow: 0 0 18px #ffb300, 0 0 4px #fff; } }
 .member .spr { height: 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .55)); }
 
@@ -146,7 +148,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 第2段・第3段のエフェクト */
 .fx { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
 .fx > * { position: absolute; }
-.fx-dango { transform: translate(-50%, -50%); font-size: 15px; }
+.fx-ball { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(60, 30, 30, .6); transform: translate(-50%, -50%); opacity: 0; box-shadow: inset 2px 2px 2px rgba(255, 255, 255, .7); }
+.fx-ball.c0 { background: #ff9fbd; } .fx-ball.c1 { background: #fff; } .fx-ball.c2 { background: #8fdc7c; }
+.fx-count { transform: translate(-50%, -50%); font-size: 26px; font-weight: 900; line-height: 1; color: #ffe14d; -webkit-text-stroke: 5px #3a2300; paint-order: stroke fill; z-index: 11; }
+/* ×3だけ：煙・ドカバキ・ぎざぎざの吹き出し */
+.fx-puff { border-radius: 50%; transform: translate(-50%, -50%); opacity: 0; z-index: 9; background: radial-gradient(circle at 38% 32%, #fff 0 30%, #dcd8d2 62%, #a9a39c 100%); box-shadow: 0 0 0 2px rgba(60, 55, 50, .35); }
+.fx-kapow { opacity: 0; z-index: 12; font-size: 30px; font-weight: 900; line-height: 1; white-space: nowrap; color: #ffe14d; -webkit-text-stroke: 7px #b3122a; paint-order: stroke fill; }
+.fx-burst { display: grid; place-items: center; width: min(270px, 74cqw); height: min(230px, 88cqh); transform: translate(-50%, -50%); z-index: 13; filter: drop-shadow(5px 5px 0 #17161d); }
+.fx-burst i { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fff6b0 0 30%, #ff7a00 62%);
+  clip-path: polygon(50% 3%, 57.3% 17.8%, 70.4% 7.7%, 74.3% 19.5%, 89.1% 18.8%, 79.7% 35.7%, 92.9% 40.2%, 83% 50%, 95.8% 60.5%, 85.1% 66.9%, 89.1% 81.2%, 74.3% 80.5%, 71.7% 95%, 57.3% 82.2%, 50% 100%, 42% 85.1%, 29.6% 92.3%, 29.4% 75.8%, 10.9% 81.2%, 20.3% 64.3%, 7.1% 59.8%, 14% 50%, 1.3% 38.9%, 14.9% 33.1%, 10.9% 18.8%, 29.4% 24.2%, 30.9% 10.4%, 41.3% 12%); }
+.fx-burst span { position: relative; text-align: center; font-size: min(74px, 30cqh); font-weight: 900; line-height: 1; color: #ff2d3d; -webkit-text-stroke: 8px #17161d; paint-order: stroke fill; }
+.fx-burst small { display: block; font-size: .32em; line-height: 1.4; color: #fff; -webkit-text-stroke: 5px #17161d; }
 .fx-ring { width: 120px; height: 120px; border: 5px solid #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 14px rgba(255, 255, 255, .8), inset 0 0 14px rgba(255, 255, 255, .6); }
 .fx-spark { width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 8px currentColor; }
 .fx-hero { image-rendering: pixelated; transform-origin: 50% 85%; z-index: 9; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .55)); }
@@ -183,9 +195,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .st-chain i { display: inline-flex; filter: drop-shadow(0 0 4px #ffb300) drop-shadow(0 0 8px rgba(255, 170, 0, .85)); animation: chain-pulse .9s ease-in-out infinite alternate; }
 .st-chain svg { width: 19px; height: 21px; }
 @keyframes chain-pulse { from { transform: scale(.9); } to { transform: scale(1.2) translateY(-1px); } }
-.dango { display: inline-flex; gap: 1px; vertical-align: -1px; margin-right: 2px; }
-.dango i { width: .8em; height: .8em; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .4); }
-.dango i:nth-child(1) { background: #ff9fbd; } .dango i:nth-child(2) { background: #fff; } .dango i:nth-child(3) { background: #8fdc7c; }
 
 /* 結果 */
 .result { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 30; }
@@ -222,7 +231,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .manual-row .die { width: 100%; height: auto; max-width: 40px; }
 .manual-btns { display: flex; gap: 8px; } .manual-btns .win-btn { text-align: center; }
 
-@media (prefers-reduced-motion: reduce) { .st-chain i, .m-bonus { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-chain i, .m-bonus, .m-reach { animation: none; } }
 
 /* ===== 鬼が目を奪う・反撃 ===== */
 .oni.red .oni-plate { color: #ffb3b3; border-color: #ff8a80; }

@@ -33,7 +33,6 @@
   const RED_DANGO_MARK = '<path d="M50 50 L82 82" stroke="#a8692c" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="48" r="25" fill="#e0262c" stroke="#7d0a10" stroke-width="5"/><ellipse cx="39" cy="38" rx="8" ry="5.5" fill="#ffc2c2" transform="rotate(-35 39 38)"/>';
   const die = v => `<svg class="die${v === B.RED_DANGO ? ' one' : ''}" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fff" stroke="${v === B.RED_DANGO ? '#e0262c' : '#17161d'}" stroke-width="7"/>` +
     (PIPS[v] || []).map(([x, y]) => v === B.RED_DANGO ? RED_DANGO_MARK : `<circle cx="${x}" cy="${y}" r="9.5" fill="#17161d"/>`).join('') + '</svg>';
-  const DANGO = '<span class="dango" aria-hidden="true"><i></i><i></i><i></i></span>';
 
   const testLog = [];   // ヘッドレス確認用の記録（演出の3段もここに残す）
   const mark = (type, data) => {
@@ -72,6 +71,7 @@
 
   function buildParty() {
     $('party').innerHTML = [B.HERO].concat(B.PARTY).map(p => `<div class="member" data-id="${p.id}">` + (p.id === B.HERO.id ? '<div id="m-bonus" class="m-bonus" hidden></div>' : '') +
+      (p.id === B.ORDER[B.ORDER.length - 1] ? `<div id="m-reach" class="m-reach" hidden>${die(B.RED_DANGO)}が 出たら<br>マズい！</div>` : '') +
       `<img class="spr" src="assets/sprites/${p.sprite}-side-1.png" data-sprite="${p.sprite}" alt="${p.name}"></div>`).join('');
   }
   buildParty();
@@ -124,6 +124,7 @@
     const mb = $('m-bonus');
     mb.hidden = !(S.chain > 0) || S.over;
     mb.textContent = '×' + B.multOf(S);
+    $('m-reach').hidden = phase === 'busy' || !B.reach(S); // 赤きびだんごが2人続いたら、最後の猿のところに出す
     // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12　⇧」。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const r = rows[p.id];
@@ -206,10 +207,7 @@
   let held = null, stable = null, confirmed = null, latest = null, rereads = 0, still = null, shooting = false, unknownSince = 0, showDebug = true, lockUntil = 0;
   const reading = () => phase === 'reading';
 
-  // 読み取り中だけ、カメラ枠を下のテキスト枠の場所まで広げる（下のフィールドは動かない）
-  const wideCamera = on => $('screen-battle').classList.toggle('reading', on);
   function stopReading() {
-    wideCamera(false);
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
     $('chips').hidden = true;
@@ -220,7 +218,7 @@
     leaveStill();
     phase = 'reading';
     lockUntil = performance.now() + 1200;
-    talk('', ''); wideCamera(true);
+    talk('', ''); // 読み取り中は、カメラ枠に重なる青枠を出さない
     $('stage-pause').hidden = true;
     renderRead();
   }
@@ -353,7 +351,7 @@
     if (ev.instant) {
       talk('ピンゾロ', '');
       await yakuWindow('ピンゾロ！', true);
-      await gulpFx(ev.who);
+      await gulpFx(ev.who, ev.sum);
       const spr = document.querySelector(`#party .member[data-id="${ev.who}"] .spr`);
       spr.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-24px) scale(1.06)' }, { transform: 'translateX(0)' }], { duration: T(420), easing: 'ease-out' });
       const b = burstFx(ev.who);
@@ -361,7 +359,7 @@
       await Promise.all([b, pop('いちげき!!', 'dmg')]);
       return finish();
     }
-    await gulpFx(ev.who);
+    await gulpFx(ev.who, ev.sum);
     nextStep();
   }
   // 2. 桃太郎の号令で、4人全員が鬼のところまで行って一斉攻撃
@@ -374,10 +372,11 @@
     renderAll(ev.who);
     const hero = rectIn(document.querySelector('#party .member[data-id="momotaro"] .spr'));
     await pop(`ため ${ev.charge}` + (ev.mult > 1 ? ` ×${ev.mult}` : ''), 'note', 0, { x: hero.x - hero.w * 1.1, y: hero.y + hero.h * 0.95 });
+    const big = ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1]; // 最大チェーン（×3）だけの特別演出
     await rushFx(() => {
       setOniHp(ev.to);
-      return pop(ev.dmg, 'dmg');
-    });
+      return big ? bigDamage(ev.dmg) : pop(ev.dmg, 'dmg');
+    }, big);
     nextStep();
   }
   // 3. 鬼が一人1つずつ奪う。3つとも1なら赤きびだんごの即負け
@@ -445,17 +444,25 @@
   $('field').addEventListener('click', () => { if (yakuSkip) yakuSkip(); });
 
   const COLORS = { inu: ['#fff', '#ffe27a'], saru: ['#ffb347', '#fff1a8'], kiji: ['#7dff9a', '#d8ffb0'] };
-  // 溜め：振った家来の口元へ きびだんごが吸い込まれる
-  async function gulpFx(who) {
-    mark('anim_gulp', { who });
-    const m = document.querySelector(`#party .member[data-id="${who}"] .spr`), mr = rectIn(m);
-    const mouth = { x: mr.x + mr.w * 0.3, y: mr.y + mr.h * 0.47 };
-    const d = el('fx-dango', mouth.x - 30, mouth.y - 18, DANGO);
-    const gulp = anim(d, [{ transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: 0.35 },
-      { transform: 'translate(calc(-50% + 30px), calc(-50% + 18px)) scale(.15)', opacity: 0.2 }], 520, { easing: 'ease-in' });
-    m.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px) scale(1.06)' }, { transform: 'translateY(0)' }], { duration: T(300), delay: T(360) });
-    await gulp; d.remove();
-    await wait(120);
+  // 溜め：出目の合計と同じ数の きびだんごを、ぱくぱく続けて食べる（頭の上の数字が1つずつ増える）
+  const DANGO_MS = 80; // 1個ごとの間隔。最大18個で約1.8秒
+  async function gulpFx(who, count) {
+    mark('anim_gulp', { who, count });
+    const m = document.querySelector(`#party .member[data-id="${who}"] .spr`), r = rectIn(m);
+    const mouth = { x: r.x + r.w * 0.3, y: r.y + r.h * 0.47 };
+    const num = el('fx-count', mouth.x - r.w * 0.75, r.y + r.h * 0.1, '');
+    const munch = m.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1, .93)' }, { transform: 'scale(1)' }], { duration: T(DANGO_MS * 2), iterations: Infinity });
+    const eats = [];
+    for (let k = 0; k < count; k++) {
+      const d = el('fx-ball c' + k % 3, mouth.x, mouth.y), dx = -r.w * (1.3 + Math.random() * 0.7), dy = r.h * (Math.random() * 0.9 - 0.45);
+      eats.push(anim(d, [{ transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.6)`, opacity: 0 }, { transform: `translate(calc(-50% + ${dx * 0.8}px), calc(-50% + ${dy - 14}px)) scale(1.1)`, opacity: 1, offset: 0.3 },
+        { transform: 'translate(-50%,-50%) scale(.35)', opacity: 1 }], 300, { delay: T(k * DANGO_MS), easing: 'ease-in' }).then(() => { d.remove(); num.textContent = k + 1; }));
+    }
+    await Promise.all(eats);
+    munch.cancel();
+    num.textContent = count;
+    await anim(num, [{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.6)', offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(1.2)' }], 320);
+    num.remove();
   }
   // 攻撃が当たったとき：鬼を中心に粒子と光の輪（色は家来ごと）
   async function burstFx(who) {
@@ -473,8 +480,8 @@
   }
   // 一斉攻撃：4人全員が鬼のところまで走り、家来3人が続けて当てて、最後に桃太郎が斬る。桃太郎の一撃で onHit（数字とHP）
   const RUSH = { inu: [0.58, 0.72], kiji: [0.30, 0.00], saru: [0.74, 0.50], momotaro: [0.62, 0.22] }; // 鬼の絵の中での行き先（左右・上下の割合）
-  async function rushFx(onHit) {
-    mark('anim2_fx', { who: 'party', style: 'rush' });
+  async function rushFx(onHit, big) {
+    mark('anim2_fx', { who: 'party', style: big ? 'brawl' : 'rush' });
     const oi = $('oni-img'), orc = rectIn(oi), o = oniBody();
     const run = B.ORDER.concat(B.HERO.id).map(id => {
       const m = document.querySelector(`#party .member[data-id="${id}"] .spr`), r = rectIn(m), g = document.createElement('img');
@@ -486,7 +493,8 @@
     for (const x of run) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
     await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })));
     const hero = run[run.length - 1], hits = [];
-    for (const x of run.slice(0, -1)) { // 家来：体当たり
+    if (big) await brawlFx(run, o, orc);
+    else for (const x of run.slice(0, -1)) { // 家来：体当たり
       await anim(x.g, [{ transform: x.at(0, 14) }, { transform: x.at(-16, -14) }], 90, { easing: 'ease-in' });
       hits.push(burstFx(x.id), anim(x.g, [{ transform: x.at(-16, -14) }, { transform: x.at(0, 14) }], 160));
     }
@@ -502,6 +510,38 @@
     await Promise.all(run.map(x => anim(x.g, [{ transform: x === hero ? x.at(-38, -6) : x.at(0, 14) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 280, { easing: 'ease-in-out' })));
     for (const x of run) { x.g.remove(); x.m.style.visibility = ''; }
     await hit;
+  }
+  // ×3だけ：4人と鬼が煙の中でドカバキ（約1.5秒）。煙が晴れて桃太郎の一撃へ続く
+  async function brawlFx(run, o, orc) {
+    mark('anim_brawl', {});
+    const ms = 1500, R = orc.w * 0.36, ps = [], spin = Math.PI * 2;
+    for (let i = 0; i < 26; i++) { // もくもくの煙
+      const a = spin * i / 26 + Math.random() * 0.5, d = R * (0.25 + Math.random() * 0.85), p = el('fx-puff', o.x + Math.cos(a) * d, o.y + Math.sin(a) * d * 0.85);
+      const size = 60 + Math.random() * 60; p.style.width = p.style.height = size + 'px';
+      const j = () => `translate(calc(-50% + ${Math.random() * 30 - 15}px), calc(-50% + ${Math.random() * 30 - 15}px)) scale(${0.85 + Math.random() * 0.45})`;
+      ps.push(anim(p, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: j(), opacity: 1, offset: 0.12 }, { transform: j(), offset: 0.3 }, { transform: j(), offset: 0.5 }, { transform: j(), offset: 0.7 }, { transform: j(), opacity: 1, offset: 0.85 },
+        { transform: 'translate(-50%,-50%) scale(1.9)', opacity: 0 }], ms, { delay: T(Math.random() * 90) }).then(() => p.remove()));
+    }
+    run.forEach((x, k) => { // 4人が煙の中から出たり入ったり
+      const spot = i => `${x.at(0)} translate(${Math.cos(k * 1.7 + i * 2.1) * R * 0.5}px, ${Math.sin(k * 1.3 + i * 2.6) * R * 0.4}px) rotate(${(i % 2 ? 1 : -1) * (20 + k * 8)}deg)`;
+      ps.push(anim(x.g, [{ transform: x.at(0, 14) }].concat([0, 1, 2, 3, 4, 5].map(i => ({ transform: spot(i) })), [{ transform: x.at(0, 14) }]), ms));
+    });
+    $('oni-img').animate([{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-8px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(3deg)' }, { transform: 'translateX(0) rotate(0)' }], { duration: T(150), iterations: 10 });
+    ['ドカッ', 'バキッ', 'ボカッ', 'ドカッ', 'バキッ'].forEach((t, i) => {
+      const a = spin * i * 0.4 - 1.2, w = el('fx-kapow', o.x + Math.cos(a) * R * 0.8, o.y + Math.sin(a) * R * 0.75, t), rot = i % 2 ? 12 : -12;
+      ps.push(anim(w, [{ transform: `translate(-50%,-50%) rotate(${rot}deg) scale(.2)`, opacity: 0 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1.35)`, opacity: 1, offset: 0.3 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1)`, opacity: 1, offset: 0.8 },
+        { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1.1)`, opacity: 0 }], 460, { delay: T(140 + i * 230), fill: 'both' }).then(() => w.remove()));
+    });
+    await Promise.all(ps);
+  }
+  // ×3だけ：ぎざぎざの吹き出しに特大の数字＋画面の揺れ（チンチロモンスターの役のダメージと同じ見せ方）
+  function bigDamage(dmg) {
+    mark('anim3_pop', { text: String(dmg), kind: 'burst' });
+    const o = oniBody(), b = el('fx-burst', o.x, o.y, `<i></i><span>${dmg}<small>ダメージ</small></span>`), at = 'translate(-50%,-50%)';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('screen-battle').animate([0, -13, 13, -8, 6, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 6 : -5 * Math.sign(x)}px)` })).concat({ transform: 'none' }), { duration: T(550) });
+    return anim(b, [{ transform: `${at} scale(.2) rotate(-12deg)`, opacity: 0 }, { transform: `${at} scale(1.2) rotate(3deg)`, opacity: 1, offset: 0.17 }, { transform: `${at} scale(1) rotate(-3deg)`, opacity: 1, offset: 0.3 },
+      { transform: `${at} scale(1) rotate(-3deg)`, opacity: 1, offset: 0.88 }, { transform: `${at} scale(1.08) rotate(-3deg)`, opacity: 0 }], 1700, { easing: 'linear' }).then(() => b.remove());
   }
   // 第3段：数字ポップ（白太字＋黒縁。小→大に弾んで、少し浮いて消える。約0.9秒）
   function pop(text, kind, k, at) {

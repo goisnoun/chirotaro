@@ -49,6 +49,11 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   const t = B.create({}); rolls(t, [6, 6, 5], [2, 2, 3], [2, 2, 4]);
   eq(B.multOf(t), 2, '直前の人（雉）より大きければ1つ、×2');
 }
+{ // リーチ：犬と雉が2人とも1を出したときの、猿の番だけ
+  const t = (a, b) => { const s = B.create({}), r = [B.reach(s)]; B.roll(s, a); r.push(B.reach(s)); B.roll(s, b); r.push(B.reach(s)); B.roll(s, [2, 3, 4]); r.push(B.reach(s)); return r; };
+  eq(t([1, 5, 6], [2, 1, 3]), [null, null, 'saru', null], '2人続いたら猿の番にリーチ');
+  eq([t([1, 5, 6], [2, 5, 3])[2], t([2, 5, 6], [2, 1, 3])[2]], [null, null], '1人だけならリーチではない');
+}
 { // 赤きびだんご
   const s = B.create({}); rolls(s, [1, 6, 6], [2, 1, 5], [1, 1, 3]); B.attack(s);
   const e = B.steal(s);

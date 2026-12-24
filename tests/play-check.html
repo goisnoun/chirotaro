@@ -34,6 +34,7 @@
           btn('こうげき').click(); await until(() => !btn('こうげき')); continue;
         }
         if (S.round > 1 && S.idx === 0) check(d().querySelectorAll('.stolen').length, 3, '反撃のあとの奪われた印');
+        check(!q('#m-reach').hidden, S.idx === 2 && ['inu', 'kiji'].every(w => S.rolled[w].dice.includes(1)), '赤きびだんごのリーチ表示');
         const who = S.round + (q('#party .member.now') || { dataset: {} }).dataset.id;
         btn('よみとる').click();
         (await until(() => btn('目を入力'))).click();

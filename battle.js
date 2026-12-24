@@ -81,6 +81,11 @@
     if (s.phase === 'roll') return { who: ORDER[s.idx], kind: 'roll' };
     return { who: s.phase === 'attack' ? HERO.id : 'oni', kind: s.phase };
   }
+  // 赤きびだんごのリーチ：先に振った2人とも1を出していて、最後の人の番。その人の id（ちがえば null）
+  function reach(s) {
+    const last = ORDER[ORDER.length - 1];
+    return !s.over && s.phase === 'roll' && ORDER[s.idx] === last && ORDER.slice(0, -1).every(w => s.rolled[w].dice.includes(RED_DANGO)) ? last : null;
+  }
   function need(s, kind) {
     if (s.over) throw new Error('もう決着しています');
     if (s.phase !== kind) throw new Error(`いまは ${s.phase}（${kind} ではない）`);
@@ -151,5 +156,5 @@
   }
 
   root.ChiroBattle = { ONI, PARTY_HP, CHAIN_MULT, PARTY_PINZORO_WINS, RED_DANGO, YAKU_NUM, HERO, PARTY, ORDER, SPECIAL,
-    nameOf, kindOf, sumOf, calc, stealIndex, create, current, multOf, roll, steal, attack, counter, ranking };
+    nameOf, kindOf, sumOf, calc, stealIndex, create, current, multOf, reach, roll, steal, attack, counter, ranking };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
