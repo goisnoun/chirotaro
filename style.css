@@ -104,8 +104,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: #0a0716 50% 100% / cover no-repeat; image-rendering: pixelated;
   --m: min(22.5cqh, 21.5cqw);  /* 一行1人の高さ（鬼はこの3.4倍） */
 }
-.field.red { background-image: url(assets/bg/cave-dark.png); }
-.field.blue { background-image: url(assets/bg/forest.png?v=2); background-position: 50% 24%; image-rendering: auto; } /* 縦長の絵：木の根元が枠の真ん中あたりに来る位置 */
+.field.red, .field.blue { background-image: url(assets/bg/forest.png?v=2); background-position: 50% 24%; image-rendering: auto; } /* 縦長の絵：木の根元が枠の真ん中あたりに来る位置 */
 .round-tag { position: absolute; left: 8px; top: 6px; font-size: 13px; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, .5); border: 1px solid #777; z-index: 3; }
 
 .oni { position: absolute; left: 4px; bottom: 3%; width: calc(var(--m) * 3.4 * 0.936); display: flex; flex-direction: column; align-items: center; z-index: 1; }

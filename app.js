@@ -99,7 +99,7 @@
     $('oni-img').src = ONI_IMG[S.oniKind]; $('oni-img').alt = oniName();
     $('oni-name').textContent = oniName();
     $('oni').className = 'oni ' + S.oniKind;
-    $('field').className = 'field ' + S.oniKind; // 背景：赤鬼＝洞窟／青鬼＝森
+    $('field').className = 'field ' + S.oniKind; // 背景（いまはどちらも森）
     $('party-max').textContent = S.hpMax;
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');

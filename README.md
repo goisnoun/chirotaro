@@ -22,7 +22,7 @@
 - `battle.js` … 戦いの進行（溜め・チェーン・奪う・一斉攻撃・反撃・勝敗・順位）と役の値。画面に関係しない計算だけ
 - `rules.js` … 役の種類の判定（チンチロモンスターと同じファイル。`yaku` を使う）
 - `vision.js` … サイコロの目の読み取り（チンチロモンスターと同じファイル）
-- `assets/sprites/` 一行16枚、`assets/oni/` 鬼（`oni-blue-flipped.png` は青鬼を左右反転して作ったもの）、`assets/bg/` 背景（`cave-dark.png` 赤鬼＝洞窟／`forest.png` 青鬼＝森。洞窟はまだ仮の絵で、同じ名前で差し替える。見せる位置は style.css の `.field.red`／`.field.blue` の background-position）、`assets/mock/` 旧モック・演出GIF
+- `assets/sprites/` 一行16枚、`assets/oni/` 鬼（`oni-blue-flipped.png` は青鬼を左右反転して作ったもの）、`assets/bg/forest.png` 背景（赤鬼・青鬼とも森。見せる位置は style.css の `.field.red, .field.blue` の background-position）、`assets/mock/` 旧モック・演出GIF
 
 ## 数値の調整（battle.js の先頭）
 - `ONI` 鬼の階級：HP（赤310／青400）と、画面に出す討伐確率 `rate`（赤30／青10。表示だけで、HPとは連動しない）
