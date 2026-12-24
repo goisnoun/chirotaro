@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 確認用：index.html?manual を本物のボタンで決着まで遊ぶ（階級えらび → 振ったらタップ → 目を入力 → こうげき → いっせいこうげき …）。
+<!-- 確認用：index.html?manual を本物のボタンで決着まで遊ぶ（階級えらび → よみとる → 目を入力 → たべる → こうげき …）。
      使い方：tests/play-check.html?oni=red&rolls=234,614,625,…  rolls を省くと乱数、足りなくなったら乱数で続ける。&keep で結果画面のまま。&reread で最初の1回だけ再読み取りする。
      画面の数字と battle.js の状態が毎ターン合っているかも調べ、結果を下の <pre> に出す -->
 <meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
@@ -19,30 +19,31 @@
       q(`.rank-card[data-oni="${oni}"]`).click();
       const S = f.contentWindow.__chiro.state;
       for (;;) {
-        await until(() => btn('振ったら') || btn('いっせい') || S.over);
+        await until(() => (btn('よみとる') && !btn('たべる')) || btn('こうげき') || S.over);
         if (S.over) break;
         check(q('#oni-hp').textContent, S.oniHp, '鬼HP');
         check(q('#party-hp').textContent, S.hp, '共有HP');
         check(d().querySelectorAll('.stat-row').length, 3, '家来の行');
-        if (btn('いっせい')) {
+        if (btn('こうげき')) {
           for (const r of d().querySelectorAll('.stat-row')) {
             const x = S.rolled[r.dataset.id];
-            check(r.querySelector('.st-sum').textContent, x.left, r.dataset.id + '残り');
-            check(r.querySelectorAll('.stolen').length, 1, r.dataset.id + '奪われた印');
+            check(r.querySelector('.st-sum').textContent, x.sum, r.dataset.id + '合計');
+            check(r.querySelectorAll('.stolen').length, 0, r.dataset.id + '攻撃の前に奪われている');
           }
           check(q('#m-bonus').hidden ? 1 : q('#m-bonus').textContent.slice(1), S.chain + 1, '倍率');
-          btn('いっせい').click(); await until(() => !btn('いっせい')); continue;
+          btn('こうげき').click(); await until(() => !btn('こうげき')); continue;
         }
+        if (S.round > 1 && S.idx === 0) check(d().querySelectorAll('.stolen').length, 3, '反撃のあとの奪われた印');
         const who = S.round + (q('#party .member.now') || { dataset: {} }).dataset.id;
-        btn('振ったら').click();
+        btn('よみとる').click();
         (await until(() => btn('目を入力'))).click();
         const r = list.shift() || [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6));
         r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click());
         q('#manual-ok').click();
-        if (P.has('reread') && !rec.reread) { rec.reread = true; (await until(() => btn('再読み取り'))).click(); (await until(() => btn('目を入力'))).click(); r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click()); q('#manual-ok').click(); }
-        (await until(() => btn('こうげき') && btn('再読み取り') && btn('こうげき'))).click();
+        if (P.has('reread') && !rec.reread) { rec.reread = true; (await until(() => btn('たべる') && btn('よみとる'))).click(); (await until(() => btn('目を入力'))).click(); r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click()); q('#manual-ok').click(); }
+        (await until(() => btn('たべる'))).click();
         rec.push(who + ':' + r.join(''));
-        await until(() => !btn('再読み取り'));
+        await until(() => !btn('たべる'));
       }
       await until(() => !q('#result').hidden);
       rec.push({ winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, text: q('#result').innerText.replace(/\s+/g, ' '), fair: q('#result-fair').innerText, next: !q('#btn-next').hidden });

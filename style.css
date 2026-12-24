@@ -89,6 +89,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chip-row button.guess { border-color: #ff9f1c; background: #4a3010; }
 .chip-row button.one { color: #ff6b6b; }
 
+/* 読み取り中：下のテキスト枠（66px＋すき間6px）の場所まで広げる */
+#screen-battle.reading .stage { flex-basis: calc(24dvh + 72px); }
+#screen-battle.reading .talk { display: none; }
+
 /* 実況ウィンドウ */
 .talk { flex: 0 0 66px; overflow: hidden; padding: 6px 12px; font-size: 18px; line-height: 1.35; }
 .talk-main:empty, .talk-sub:empty { display: none; }
@@ -157,23 +161,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* 下部ウィンドウ2つ */
-.bottom { flex: 0 0 auto; display: grid; grid-template-columns: 0.5fr 1.5fr; gap: 6px; } /* 左（ボタンだけ）は狭く、ステータスを広く */
+.bottom { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 6px; }
 .cmd, .stat { padding: 7px 8px; min-height: 148px; }
 .stat { padding: 5px 8px; }
 .cmd { display: flex; flex-direction: column; justify-content: center; }
 .cmd-list { display: flex; flex-direction: column; gap: 8px; }
-.cmd-btn { width: 100%; padding: 9px 4px; font-size: 15px; line-height: 1.2; border-radius: 6px; border: 2px solid #e8ecff; background: rgba(255, 255, 255, .1); text-shadow: 1px 1px 0 #05051a; }
-.cmd-btn.main { padding: 14px 4px; font-size: 16px; background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; border-color: #fff3c4; box-shadow: 0 3px 0 #7a4500; }
+.cmd-btn { width: 100%; padding: 11px 4px; font-size: 16px; white-space: nowrap; line-height: 1.2; border-radius: 6px; border: 2px solid #e8ecff; background: rgba(255, 255, 255, .1); text-shadow: 1px 1px 0 #05051a; }
+.cmd-btn.main { padding: 16px 4px; font-size: 20px; background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; border-color: #fff3c4; box-shadow: 0 3px 0 #7a4500; }
 .cmd-btn:active { transform: translateY(2px); filter: brightness(1.15); }
 @keyframes blink { 50% { opacity: .35; } }
-.stat-row { display: grid; font-size: 12px; grid-template-columns: 44px 90px 36px 28px; align-items: center; justify-content: space-between; column-gap: 3px; height: 36px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
+.stat-row { display: grid; font-size: 12px; grid-template-columns: 38px 84px 32px 26px; align-items: center; justify-content: space-between; column-gap: 3px; height: 36px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
 .st-name { font-size: 15px; white-space: nowrap; }
 .party-hp { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 13px; color: #cfd5ff; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, .35); }
 .party-hp b { font-size: 19px; color: #fff; }
 .st-dice { display: inline-flex; gap: 2px; }
 .st-dice .die { width: 26px; height: 26px; }
 .st-sum { font-size: 20px; color: #fff; text-align: right; }
-.st-sum.cut { color: #ff9a8f; } /* 奪われて減ったあとの合計 */
+
 /* チェーン：⇧ だけ。大きく金色に光らせて、ふくらんだり縮んだり */
 .st-chain { display: flex; justify-content: center; }
 .st-chain i { display: inline-flex; filter: drop-shadow(0 0 4px #ffb300) drop-shadow(0 0 8px rgba(255, 170, 0, .85)); animation: chain-pulse .9s ease-in-out infinite alternate; }
@@ -241,3 +245,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .talk-sub .red { color: #ff7a70; }
 @media (max-height: 700px) { .title-logo { font-size: 54px; } .title-art { height: 26dvh; margin-bottom: 8px; } .title-copy { font-size: 17px; }
   .result { padding: 8px 14px; } .result-box { padding: 10px 14px; } .result-title { font-size: 28px; margin-bottom: 2px; } .result-text { font-size: 15px; margin-bottom: 6px; } .rk-row img, .rk-row.mvp img { height: 32px; } .result .win-btn { padding: 8px 12px; margin: 6px 0; } }
+@media (max-width: 345px) { .st-dice .die { width: 21px; height: 21px; } .stat-row { grid-template-columns: 34px 68px 28px 22px; } .party-hp { font-size: 11px; gap: 5px; } .cmd-btn.main { font-size: 17px; } }
