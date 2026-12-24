@@ -254,6 +254,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .talk-dice { display: inline-flex; gap: 2px; vertical-align: -3px; margin-right: 2px; }
 .talk-dice .die { width: 17px; height: 17px; }
 .member .spr { transition: transform .4s ease-out, filter .4s; }
+.member.asleep .spr { filter: grayscale(.7) brightness(.6); }
+.member.asleep::after { content: '💤'; position: absolute; right: 88%; top: 8%; font-size: 20px; animation: reach .9s ease-in-out infinite alternate; }
+.member.now.asleep { transform: none; }
+.st-zzz { font-size: 14px; color: #b9c6ff; white-space: nowrap; }
 .member .spr.flash { filter: brightness(0) invert(1); }
 
 .fx-ring.hit { width: 70px; height: 70px; border-color: #ff5a4f; box-shadow: 0 0 14px #ff5a4f, inset 0 0 10px rgba(255, 120, 100, .7); }
