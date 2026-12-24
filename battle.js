@@ -4,7 +4,7 @@
  * 溜め→一斉攻撃→奪う→反撃モデル。1ラウンド：
  *   1. 家来3人（犬→雉→猿）が順番にサイコロ3個を振って溜める。桃太郎は振らない。
  *   2. 桃太郎の号令で一斉攻撃。ダメージ＝3人の合計の総和（溜め）×チェーン倍率。鬼のHPが0になれば勝ち（奪う・反撃はなし）。
- *   3. 鬼が生き残っていたら、一人につき1つずつ目を奪う（1があれば1、なければ一番大きい目）。
+ *   3. 鬼が生き残っていたら、一人につき1つずつ目を奪う（組み合わせた役の値が一番大きくなる3つ）。
  *      3人全員から1（赤きびだんご）を奪えたら、その時点で一行の負け。
  *   4. 奪った3つの目で作った役の値で反撃（全体攻撃）。一行の共有HPから引く。0になったら負け。
  *   ・チェーン：合計が、行動順で直前に振った人より大きければ1つつながる（最大2つ）。
@@ -15,8 +15,8 @@
 
   /* ===== 数値（ここを変えるだけで反映される） ===== */
   const ONI = {                // 鬼の階級。行動は同じで、HP と画面に出す討伐確率だけ違う
-    red: { id: 'oni', name: 'あかおに', hp: 470, rate: 30 },
-    blue: { id: 'oni', name: 'あおおに', hp: 585, rate: 10 }
+    red: { id: 'oni', name: 'あかおに', hp: 273, rate: 30 },
+    blue: { id: 'oni', name: 'あおおに', hp: 340, rate: 10 }
   };
   const PARTY_HP = 100;        // 一行の共有HP
   const CHAIN_MULT = [1, 2, 3]; // チェーン 0・1・2 の倍率
@@ -52,10 +52,17 @@
     else if (y.id === 'hifumi') value = N.HIFUMI;
     return { yaku: y, sum, value };
   }
-  // 鬼がその人から奪う目の番号：1があれば1、なければ一番大きい目（同じ目なら先の方）
-  function stealIndex(dice) {
-    const one = dice.indexOf(RED_DANGO);
-    return one >= 0 ? one : dice.indexOf(Math.max(...dice));
+  // 鬼が奪う目の番号（3人ぶんの目 → [番号, 番号, 番号]）。全員から1を奪えるなら赤きびだんご（即勝ち）、
+  // そうでなければ、できる役の値が一番大きい組み合わせ（同じ値なら先に見つけた方）
+  function stealPicks(list) {
+    const ones = list.map(d => d.indexOf(RED_DANGO));
+    if (ones.every(i => i >= 0)) return ones;
+    let best = null, top = -1;
+    list[0].forEach((a, i) => list[1].forEach((b, j) => list[2].forEach((c, k) => {
+      const v = calc([a, b, c]).value;
+      if (v > top) { top = v; best = [i, j, k]; }
+    })));
+    return best;
   }
 
   function create(opts) {
@@ -124,8 +131,9 @@
   // 3. 鬼が一人1つずつ奪う
   function steal(s) {
     need(s, 'steal');
-    const picks = ORDER.map(who => {
-      const r = s.rolled[who], i = stealIndex(r.dice);
+    const idx = stealPicks(ORDER.map(who => s.rolled[who].dice));
+    const picks = ORDER.map((who, n) => {
+      const r = s.rolled[who], i = idx[n];
       r.stolen = i;
       return { who, i, v: r.dice[i] };
     });
@@ -156,5 +164,5 @@
   }
 
   root.ChiroBattle = { ONI, PARTY_HP, CHAIN_MULT, PARTY_PINZORO_WINS, RED_DANGO, YAKU_NUM, HERO, PARTY, ORDER, SPECIAL,
-    nameOf, kindOf, sumOf, calc, stealIndex, create, current, multOf, reach, roll, steal, attack, counter, ranking };
+    nameOf, kindOf, sumOf, calc, stealPicks, create, current, multOf, reach, roll, steal, attack, counter, ranking };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

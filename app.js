@@ -82,7 +82,7 @@
     for (const img of document.querySelectorAll('#party .spr')) img.src = `assets/sprites/${img.dataset.sprite}-side-${stepPose}.png`;
   }, 520);
   // 画像は先に読んでおく
-  for (const p of [B.HERO].concat(B.PARTY)) for (const k of [1, 2]) { const i = new Image(); i.src = `assets/sprites/${p.sprite}-side-${k}.png`; }
+  for (const p of [B.HERO].concat(B.PARTY)) for (const k of [1, 2]) { const i = new Image(); i.src = `assets/sprites/${p.sprite}-side-${k}.png`; if (k === 1) new Image().src = `assets/sprites/${p.sprite}-front-1.png`; }
 
   const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png', red: 'assets/oni/oni-red-flipped.png' };
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
@@ -372,11 +372,12 @@
     renderAll(ev.who);
     const hero = rectIn(document.querySelector('#party .member[data-id="momotaro"] .spr'));
     await pop(`ため ${ev.charge}` + (ev.mult > 1 ? ` ×${ev.mult}` : ''), 'note', 0, { x: hero.x - hero.w * 1.1, y: hero.y + hero.h * 0.95 });
-    const big = ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1]; // 最大チェーン（×3）だけの特別演出
+    const big = ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1]; // 最大チェーン（×3）だけの特別演出（カットイン・鬼の顔のきのこ雲・ぎざぎざの特大ダメージ）
+    if (big) await cutInFx();
     await rushFx(() => {
       setOniHp(ev.to);
-      return big ? bigDamage(ev.dmg) : pop(ev.dmg, 'dmg');
-    }, big);
+      return big ? Promise.all([blastFx(), bigDamage(ev.dmg)]) : pop(ev.dmg, 'dmg');
+    }, Math.min(ev.mult, 3));
     nextStep();
   }
   // 3. 鬼が一人1つずつ奪う。3つとも1なら赤きびだんごの即負け
@@ -478,10 +479,10 @@
     $('oni-img').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: T(320) });
     await Promise.all([anim(ring, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 560).then(() => ring.remove())].concat(ps));
   }
-  // 一斉攻撃：4人全員が鬼のところまで走り、家来3人が続けて当てて、最後に桃太郎が斬る。桃太郎の一撃で onHit（数字とHP）
+  // 一斉攻撃：4人全員が鬼のところまで走り、煙の中で袋だたきにして、最後に桃太郎が斬る。level＝倍率（大きいほど煙も長さも大きい）。桃太郎の一撃で onHit（数字とHP）
   const RUSH = { inu: [0.58, 0.72], kiji: [0.30, 0.00], saru: [0.74, 0.50], momotaro: [0.62, 0.22] }; // 鬼の絵の中での行き先（左右・上下の割合）
-  async function rushFx(onHit, big) {
-    mark('anim2_fx', { who: 'party', style: big ? 'brawl' : 'rush' });
+  async function rushFx(onHit, level) {
+    mark('anim2_fx', { who: 'party', style: 'brawl' + level });
     const oi = $('oni-img'), orc = rectIn(oi), o = oniBody();
     const run = B.ORDER.concat(B.HERO.id).map(id => {
       const m = document.querySelector(`#party .member[data-id="${id}"] .spr`), r = rectIn(m), g = document.createElement('img');
@@ -492,12 +493,8 @@
     });
     for (const x of run) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
     await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })));
-    const hero = run[run.length - 1], hits = [];
-    if (big) await brawlFx(run, o, orc);
-    else for (const x of run.slice(0, -1)) { // 家来：体当たり
-      await anim(x.g, [{ transform: x.at(0, 14) }, { transform: x.at(-16, -14) }], 90, { easing: 'ease-in' });
-      hits.push(burstFx(x.id), anim(x.g, [{ transform: x.at(-16, -14) }, { transform: x.at(0, 14) }], 160));
-    }
+    const hero = run[run.length - 1];
+    await brawlFx(run, o, orc, level);
     await anim(hero.g, [{ transform: hero.at(0, 14) }, { transform: hero.at(18, 14) }], 180); // ふりかぶる
     const slash = el('fx-slash', o.x + orc.w * 0.05, o.y - orc.h * 0.1);
     const sl = anim(slash, [{ transform: 'translate(-50%,-50%) rotate(-40deg) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(10deg) scale(1)', opacity: 1, offset: 0.45 },
@@ -506,38 +503,129 @@
     oi.classList.add('flash');
     const hit = onHit();
     await wait(70); oi.classList.remove('flash');
-    await Promise.all([sl].concat(hits));
+    await sl;
     await Promise.all(run.map(x => anim(x.g, [{ transform: x === hero ? x.at(-38, -6) : x.at(0, 14) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 280, { easing: 'ease-in-out' })));
     for (const x of run) { x.g.remove(); x.m.style.visibility = ''; }
     await hit;
   }
-  // ×3だけ：4人と鬼が煙の中でドカバキ（約1.5秒）。煙が晴れて桃太郎の一撃へ続く
-  async function brawlFx(run, o, orc) {
-    mark('anim_brawl', {});
-    const ms = 1500, R = orc.w * 0.36, ps = [], spin = Math.PI * 2;
-    for (let i = 0; i < 26; i++) { // もくもくの煙
-      const a = spin * i / 26 + Math.random() * 0.5, d = R * (0.25 + Math.random() * 0.85), p = el('fx-puff', o.x + Math.cos(a) * d, o.y + Math.sin(a) * d * 0.85);
-      const size = 60 + Math.random() * 60; p.style.width = p.style.height = size + 'px';
-      const j = () => `translate(calc(-50% + ${Math.random() * 30 - 15}px), calc(-50% + ${Math.random() * 30 - 15}px)) scale(${0.85 + Math.random() * 0.45})`;
-      ps.push(anim(p, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: j(), opacity: 1, offset: 0.12 }, { transform: j(), offset: 0.3 }, { transform: j(), offset: 0.5 }, { transform: j(), offset: 0.7 }, { transform: j(), opacity: 1, offset: 0.85 },
-        { transform: 'translate(-50%,-50%) scale(1.9)', opacity: 0 }], ms, { delay: T(Math.random() * 90) }).then(() => p.remove()));
-    }
-    run.forEach((x, k) => { // 4人が煙の中から出たり入ったり
-      const spot = i => `${x.at(0)} translate(${Math.cos(k * 1.7 + i * 2.1) * R * 0.5}px, ${Math.sin(k * 1.3 + i * 2.6) * R * 0.4}px) rotate(${(i % 2 ? 1 : -1) * (20 + k * 8)}deg)`;
-      ps.push(anim(x.g, [{ transform: x.at(0, 14) }].concat([0, 1, 2, 3, 4, 5].map(i => ({ transform: spot(i) })), [{ transform: x.at(0, 14) }]), ms));
+  // ---- 一斉攻撃の煙。アニメのような白い煙のかたまりを canvas に描く ----
+  // フィールドと同じ大きさの canvas を重ね、ms のあいだ draw(c, 進み具合0〜1, 経過ms) を毎コマ呼ぶ
+  async function canvasFx(ms, z, draw) {
+    const f = $('field'), w = f.clientWidth, h = f.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
+    cv.width = w * dpr; cv.height = h * dpr;
+    Object.assign(cv.style, { left: 0, top: 0, width: w + 'px', height: h + 'px', zIndex: z });
+    fx.appendChild(cv);
+    const clock = cv.animate([{ opacity: 1 }, { opacity: 1 }], { duration: T(ms), fill: 'forwards' }); // 時計がわり
+    let on = true;
+    const frame = () => {
+      if (!on) return;
+      const k = Math.min(1, (clock.currentTime || 0) / T(ms));
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      draw(c, k, k * ms, w, h);
+      requestAnimationFrame(frame);
+    };
+    frame();
+    await Promise.race([clock.finished.catch(() => {}), sleep(T(ms) + 60)]);
+    on = false; cv.remove();
+  }
+  // 煙のかたまり：まず全部の丸をふちの色で大きめに描き、その上に影→明るい面を重ねる（丸どうしがつながって1つの雲に見える）
+  function drawSmoke(c, puffs) {
+    const disc = (x, y, r, col) => { if (r <= 0) return; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+    for (const p of puffs) disc(p.x, p.y, p.r > 1 ? p.r + 2.5 : 0, '#7a6a60');
+    for (const p of puffs) { disc(p.x, p.y, p.r, '#d8c6b6'); disc(p.x - p.r * 0.06, p.y - p.r * 0.13, p.r * 0.87, '#fff7ea'); }
+  }
+  const easeOut = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+  // 煙の中でもくもくと袋だたき：煙がわき続け、4人が出たり入ったり、当たるたびに光とドカ・バキ
+  const BRAWL = { 1: { ms: 1000, size: 0.8, hits: 4 }, 2: { ms: 1350, size: 0.95, hits: 6 }, 3: { ms: 1900, size: 1.12, hits: 9 } }; // 倍率ごとの長さ・煙の大きさ・ヒット数
+  const HIT_WORDS = ['ドカ', 'バキ', 'ボカ', 'ドカ', 'ゴン'];
+  async function brawlFx(run, o, orc, level) {
+    const { ms, size, hits } = BRAWL[level], R = orc.w * 0.46 * size, TAU = Math.PI * 2, cy = o.y + orc.h * 0.08;
+    mark('anim_brawl', { level });
+    const LIFE = 620, OUT = 240, base = [], boil = [];
+    for (let i = 0; i < 13; i++) { const a = i * 2.4, d = Math.sqrt(i / 13); base.push({ x: Math.cos(a) * d * 0.72, y: Math.sin(a) * d * 0.5, r: 0.42 - d * 0.08, s: i * 1.9 }); } // 芯
+    for (let i = 0; i < 26; i++) { const a = i * 2.4 + 0.6; boil.push({ a, r: 0.2 + (i * 7 % 10) / 55, off: i / 26 * LIFE }); } // ふちからわき続ける煙
+    const hit = Array.from({ length: hits }, (_, i) => { // 当たる場所と時刻
+      const a = i * 2.4 - 1.1; return { at: 150 + i * (ms - OUT - 330) / (hits - 1), x: o.x + Math.cos(a) * R * 0.72, y: cy + Math.sin(a) * R * 0.5, a };
     });
-    $('oni-img').animate([{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-8px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(3deg)' }, { transform: 'translateX(0) rotate(0)' }], { duration: T(150), iterations: 10 });
-    ['ドカッ', 'バキッ', 'ボカッ', 'ドカッ', 'バキッ'].forEach((t, i) => {
-      const a = spin * i * 0.4 - 1.2, w = el('fx-kapow', o.x + Math.cos(a) * R * 0.8, o.y + Math.sin(a) * R * 0.75, t), rot = i % 2 ? 12 : -12;
-      ps.push(anim(w, [{ transform: `translate(-50%,-50%) rotate(${rot}deg) scale(.2)`, opacity: 0 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1.35)`, opacity: 1, offset: 0.3 }, { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1)`, opacity: 1, offset: 0.8 },
-        { transform: `translate(-50%,-50%) rotate(${rot}deg) scale(1.1)`, opacity: 0 }], 460, { delay: T(140 + i * 230), fill: 'both' }).then(() => w.remove()));
+    const ps = [canvasFx(ms, 9, (c, k, t) => {
+      const grow = easeOut(t / 200), out = Math.max(0, (t - (ms - OUT)) / OUT), g = grow * (1 + out * 0.35);
+      c.globalAlpha = 1 - out;
+      const list = base.map(b => ({ x: o.x + b.x * R * g + Math.sin(t / 70 + b.s) * 4, y: cy + b.y * R * g + Math.cos(t / 85 + b.s) * 4, r: b.r * R * g * (1 + 0.07 * Math.sin(t / 60 + b.s)) }));
+      for (const b of boil) {
+        const u = ((t + b.off) % LIFE) / LIFE, d = 0.45 + 0.6 * easeOut(u);
+        list.push({ x: o.x + Math.cos(b.a) * d * R * g, y: cy + (Math.sin(b.a) * d * 0.72 - u * 0.16) * R * g, r: b.r * R * g * Math.min(1, u * 4) * (u > 0.65 ? (1 - u) / 0.35 : 1) * 1.25 });
+      }
+      drawSmoke(c, list.sort((p, q) => p.y - q.y)); // 下の煙ほど手前
+      for (const h of hit) { // ヒットの光：ぎざぎざの星と、外へ走る筋
+        const u = (t - h.at) / 190; if (u < 0 || u > 1) continue;
+        c.save(); c.globalAlpha = (1 - out) * (1 - u * u); c.translate(h.x, h.y); c.rotate(h.a);
+        c.fillStyle = '#ffd21f'; c.beginPath(); c.moveTo(0, -5 * (1 - u)); c.lineTo(R * (0.5 + u * 0.7), 0); c.lineTo(0, 5 * (1 - u)); c.fill();
+        for (const [col, q] of [['#ff8a00', 1], ['#fffbd0', 0.66]]) {
+          c.fillStyle = col; c.beginPath();
+          for (let n = 0; n < 16; n++) { const rr = R * (0.2 + 0.24 * easeOut(u * 2)) * q * (n % 2 ? 0.42 : n % 4 ? 0.8 : 1.15), an = TAU * n / 16; c.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+          c.fill();
+        }
+        c.restore();
+      }
+    })];
+    run.forEach((x, k) => { // 4人が煙から飛び出しては突っこむ（煙の外 → 中 → 反対側）
+      x.g.style.zIndex = k % 2 ? 10 : 8; // 半分は煙の手前、半分は奥
+      const n = level * 2 + 1, fr = [{ transform: x.at(0, 14) }];
+      for (let i = 0; i < n; i++) {
+        const a = -2 + (k * 0.27 + i * 0.36) % 1 * 2.9, d = i % 2 ? 0.35 : 1.3, r = rectIn(x.m); // 鬼は左寄りなので、上〜右下へ飛び出す
+        fr.push({ transform: `translate(${o.x + Math.cos(a) * R * d - r.cx}px, ${cy + Math.sin(a) * R * d * 0.8 - r.cy}px) rotate(${(i % 2 ? 1 : -1) * (18 + k * 7)}deg) scale(1.1)` });
+      }
+      ps.push(anim(x.g, fr.concat({ transform: x.at(0, 14) }), ms, { easing: 'linear' }).then(() => { x.g.style.zIndex = x.id === B.HERO.id ? 10 : 9; }));
+    });
+    $('oni-img').animate([{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-8px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(3deg)' }, { transform: 'translateX(0) rotate(0)' }], { duration: T(150), iterations: Math.round(ms / 150) });
+    hit.forEach((h, i) => {
+      const w = el('fx-kapow' + (i % 3 === 1 ? ' red' : ''), h.x, h.y - 6, HIT_WORDS[i % HIT_WORDS.length]), at = `translate(-50%,-50%) rotate(${i % 2 ? 13 : -13}deg)`;
+      ps.push(anim(w, [{ transform: `${at} scale(.3)`, opacity: 0 }, { transform: `${at} scale(1.45)`, opacity: 1, offset: 0.12 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.4 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.8 }, { transform: `${at} scale(1.1)`, opacity: 0 }], 400, { delay: T(h.at), fill: 'both' }).then(() => w.remove()));
     });
     await Promise.all(ps);
   }
-  // ×3だけ：ぎざぎざの吹き出しに特大の数字＋画面の揺れ（チンチロモンスターの役のダメージと同じ見せ方）
+  // ×3だけ：4人の顔が斜めの枠で飛びこんでくるカットイン（約0.9秒）
+  async function cutInFx() {
+    mark('anim_cutin', {});
+    const box = el('fx-cutin', 0, 0, [B.HERO].concat(B.PARTY).map(p => `<div class="cut ${p.id}"><i style="background-image:url(assets/sprites/${p.sprite}-front-1.png)"></i></div>`).join('') + '<b>!!</b>');
+    const ps = [...box.querySelectorAll('.cut')].map((e, i) => {
+      const from = `translateY(${i % 2 ? 110 : -110}%)`;
+      return anim(e, [{ transform: from, easing: 'ease-out' }, { transform: 'none', offset: 0.2 }, { transform: 'none', offset: 0.84, easing: 'ease-in' }, { transform: `translateY(${i % 2 ? -110 : 110}%)` }], 900, { easing: 'linear', delay: T(i * 40), fill: 'both' });
+    });
+    ps.push(anim(box.querySelector('b'), [{ transform: 'translate(-50%,-50%) rotate(8deg) scale(3)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(8deg) scale(1)', opacity: 1, offset: 0.35 }, { transform: 'translate(-50%,-50%) rotate(8deg) scale(1.08)', opacity: 1, offset: 0.9 }, { transform: 'translate(-50%,-50%) rotate(8deg) scale(1.3)', opacity: 0 }], 760, { delay: T(180), fill: 'both' }));
+    await Promise.all(ps);
+    box.remove();
+  }
+  // ×3だけ：とどめの大爆発。白い光のあと、ツノの生えた鬼の顔のきのこ雲が立ちのぼる（約1.7秒）
+  function blastFx() {
+    mark('anim_blast', {});
+    const o = oniBody();
+    return canvasFx(1700, 12, (c, k, t, w, h) => {
+      const up = easeOut(t / 420), out = Math.max(0, (t - 1380) / 320), S = Math.min(w * 0.23, h * 0.25), ground = h * 0.9, hy = ground + (S * 1.5 - ground) * up, sway = Math.sin(t / 260) * 3;
+      const x0 = Math.max(S * 1.7, Math.min(w - S * 1.7, o.x)), list = [], add = (x, y, r, s) => list.push({ x: x0 + x + Math.sin(t / 110 + s) * 2, y: y + Math.cos(t / 130 + s) * 2, r: r * (0.35 + 0.65 * up) * (1 + out * 0.25) });
+      c.globalAlpha = 1 - out;
+      for (let i = 0; i < 9; i++) add((i - 4) * S * 0.42 * up, ground + Math.abs(i - 4) * 2, S * (0.42 - Math.abs(i - 4) * 0.04), i);          // 地面をはう煙
+      for (let i = 0; i < 5; i++) add(sway * 0.5, ground + (hy - ground) * (i / 5), S * 0.34, i + 20);                                          // 柱
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) add(s * S * (0.62 + i * 0.1) + sway, hy - S * (0.55 + i * 0.2), S * (0.3 - i * 0.05), i + 30 + s); // ツノ
+      for (let i = 0; i < 11; i++) { const a = Math.PI * 2 * i / 11; add(Math.cos(a) * S * 0.72 + sway, hy + Math.sin(a) * S * 0.5, S * 0.42, i + 40); }        // 顔
+      add(sway, hy, S * 0.72, 60);
+      drawSmoke(c, list);
+      if (up > 0.5) { // 目と、牙のある口
+        c.globalAlpha = (1 - out) * Math.min(1, (up - 0.5) * 3);
+        c.fillStyle = '#6b4a3c';
+        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x0 + sway + s * S * 0.12, hy + S * 0.02); c.lineTo(x0 + sway + s * S * 0.62, hy - S * 0.32); c.quadraticCurveTo(x0 + sway + s * S * 0.66, hy + S * 0.2, x0 + sway + s * S * 0.3, hy + S * 0.16); c.fill(); }
+        c.beginPath(); c.moveTo(x0 + sway - S * 0.48, hy + S * 0.36); c.quadraticCurveTo(x0 + sway, hy + S * 0.5, x0 + sway + S * 0.48, hy + S * 0.36); c.quadraticCurveTo(x0 + sway, hy + S * 0.92, x0 + sway - S * 0.48, hy + S * 0.36); c.fill();
+        c.fillStyle = '#fff7ea';
+        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x0 + sway + s * S * 0.34, hy + S * 0.4); c.lineTo(x0 + sway + s * S * 0.25, hy + S * 0.62); c.lineTo(x0 + sway + s * S * 0.16, hy + S * 0.43); c.fill(); }
+      }
+      const fl = 1 - t / 260; if (fl > 0) { c.globalAlpha = fl * 0.85; c.fillStyle = '#fffdf2'; c.fillRect(0, 0, w, h); } // 1回だけの白い光
+    });
+  }
+  // ×3だけ：ぎざぎざの吹き出しに特大の数字＋画面の揺れ（チンチロモンスターの役のダメージと同じ見せ方）。きのこ雲の顔を隠さないよう下寄りに出す
   function bigDamage(dmg) {
     mark('anim3_pop', { text: String(dmg), kind: 'burst' });
-    const o = oniBody(), b = el('fx-burst', o.x, o.y, `<i></i><span>${dmg}<small>ダメージ</small></span>`), at = 'translate(-50%,-50%)';
+    const f = $('field'), b = el('fx-burst', oniBody().x, f.clientHeight * 0.7, `<i></i><span>${dmg}<small>ダメージ</small></span>`), at = 'translate(-50%,-50%)';
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       $('screen-battle').animate([0, -13, 13, -8, 6, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 6 : -5 * Math.sign(x)}px)` })).concat({ transform: 'none' }), { duration: T(550) });
     return anim(b, [{ transform: `${at} scale(.2) rotate(-12deg)`, opacity: 0 }, { transform: `${at} scale(1.2) rotate(3deg)`, opacity: 1, offset: 0.17 }, { transform: `${at} scale(1) rotate(-3deg)`, opacity: 1, offset: 0.3 },
