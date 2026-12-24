@@ -1,20 +1,21 @@
 /*
  * app.js — チロ太郎の画面・流れ・カメラ・演出
- *   ルールの計算：rules.js（役の種類。チンチロモンスターと共通）／battle.js（青鬼戦・赤鬼戦の進行と役の値）
+ *   ルールの計算：rules.js（役の種類。チンチロモンスターと共通）／battle.js（溜め→奪う→一斉攻撃→反撃の進行と役の値）
  *   画像解析：vision.js（チンチロモンスターのものをそのまま使う）
  *
  * テスト用のURLパラメータ：
- *   ?oni=blue|red   ルーレットの結果を固定
+ *   ?oni=blue|red   鬼の階級を固定（選ぶ画面を飛ばす）
+ *   ?rank           開いたらすぐ階級を選ぶ画面
  *   ?manual         カメラが使えても「目を入力」を出す
  *   ?auto=124,456…  目を順に自動で入れてボタンも自動で押す（ヘッドレス確認用）。&fast で演出を速く
  */
 (function () {
   'use strict';
-  const R = window.DiceRules, B = window.ChiroBattle;
+  const B = window.ChiroBattle;
   const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
   const $ = id => document.getElementById(id);
   const Q = new URLSearchParams(location.search);
-  const FORCE_ONI = Q.get('oni');
+  const FORCE_ONI = B.ONI[Q.get('oni')] ? Q.get('oni') : null;
   const AUTO = Q.get('auto') ? Q.get('auto').split(/[,\s]+/).filter(Boolean).map(x => x.split('').map(Number)) : null;
   const MANUAL = Q.has('manual') || !!AUTO;
   const SPEED = Q.has('fast') ? 0.2 : 1;
@@ -28,8 +29,10 @@
 
   const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
     5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
-  const die = v => `<svg class="die" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fff" stroke="#17161d" stroke-width="7"/>` +
-    (PIPS[v] || []).map(([x, y]) => v === 1 ? `<circle cx="50" cy="50" r="15" fill="#e0262c"/>` : `<circle cx="${x}" cy="${y}" r="9.5" fill="#17161d"/>`).join('') + '</svg>';
+  // 1の目＝赤きびだんご（串にささった赤いだんご。サイコロの枠も赤くする）
+  const RED_DANGO_MARK = '<path d="M50 50 L82 82" stroke="#a8692c" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="48" r="25" fill="#e0262c" stroke="#7d0a10" stroke-width="5"/><ellipse cx="39" cy="38" rx="8" ry="5.5" fill="#ffc2c2" transform="rotate(-35 39 38)"/>';
+  const die = v => `<svg class="die${v === B.RED_DANGO ? ' one' : ''}" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fff" stroke="${v === B.RED_DANGO ? '#e0262c' : '#17161d'}" stroke-width="7"/>` +
+    (PIPS[v] || []).map(([x, y]) => v === B.RED_DANGO ? RED_DANGO_MARK : `<circle cx="${x}" cy="${y}" r="9.5" fill="#17161d"/>`).join('') + '</svg>';
   const DANGO = '<span class="dango" aria-hidden="true"><i></i><i></i><i></i></span>';
 
   const testLog = [];   // ヘッドレス確認用の記録（演出の3段もここに残す）
@@ -45,55 +48,30 @@
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
 
-  /* =================== タイトル・ルーレット =================== */
-  let rlTimer = 0;
-  function openRoulette() {
+  /* =================== タイトル・階級えらび =================== */
+  function openRank() {
+    if (FORCE_ONI) return startBattle(FORCE_ONI);
     show('screen-title');
-    clearTimeout(rlTimer);
-    const box = $('roulette');
-    box.hidden = false; box.className = 'roulette spinning';
-    $('rl-msg').hidden = true; $('rl-actions').innerHTML = '';
-    const final = FORCE_ONI === 'red' || FORCE_ONI === 'blue' ? FORCE_ONI : (Math.random() < 0.5 ? 'red' : 'blue');
-    const steps = 14 + (final === 'blue' ? 1 : 0); // 赤から交互に光らせて、final で止まる
-    let i = 0;
-    const tick = () => {
-      const cur = i % 2 === 0 ? 'red' : 'blue';
-      $('rl-red').classList.toggle('lit', cur === 'red');
-      $('rl-blue').classList.toggle('lit', cur === 'blue');
-      if (i >= steps) return rlStop(final);
-      i++;
-      rlTimer = setTimeout(tick, T(60 + i * i * 1.6)); // だんだん遅く
-    };
-    tick();
+    $('rank-cards').innerHTML = Object.keys(B.ONI).map(k => `<button class="rank-card ${k}" data-oni="${k}"><img src="${ONI_IMG[k]}" alt=""><b>${B.ONI[k].name}</b>` +
+      `<small>HP ${B.ONI[k].hp}</small><span class="rank-rate">討伐確率 <em>${B.ONI[k].rate}%</em></span></button>`).join('');
+    for (const b of $('rank-cards').querySelectorAll('button')) b.onclick = () => startBattle(b.dataset.oni);
+    $('rank').hidden = false;
+    autoClick($('rank-cards').querySelector('button'));
   }
-  function rlStop(final) {
-    mark('roulette', { result: final });
-    const box = $('roulette'), msg = $('rl-msg'), act = $('rl-actions');
-    box.className = 'roulette stopped ' + final;
-    msg.hidden = false;
-    msg.innerHTML = final === 'blue'
-      ? '<b class="blue">あおおにせん！</b><br>あおおには みんなの目を うばって かいふくする。HPを 0にすれば かち！'
-      : '<b class="red">あかおにせん！</b><br>あかおには みんなの目を うばって こうげきしてくる。HPを 0にすれば かち！';
-    act.innerHTML = '<button class="win-btn big" id="rl-go">▶ たたかいへ</button>';
-    $('rl-go').onclick = () => startBattle(final);
-    autoClick(act.querySelector('button'));
-  }
-  $('btn-start').onclick = openRoulette;
+  $('btn-start').onclick = openRank;
 
   /* =================== バトル =================== */
   let S = null;              // battle.js の状態
   let phase = 'off';         // wait（振るのを待つ）／reading（読み取り）／busy（演出中）／over
   let dispHp = 0;            // 画面に出している鬼のHP
-  // ステータス行：その周に各キャラが出した目・合計・チェーン（⇧）・鬼に奪われた目。{ id: { dice, sum, chain, stolen } }。次の周の最初の目を読んだら空にする
-  let dispChain = null;      // 桃太郎の連続攻撃の演出中は、攻撃前のチェーン数（＋●）を出したままにする
+  // ステータス行：その周に各キャラが出した目・合計（奪われたら残り）・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, sum, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
-  const sumOf = d => d.reduce((a, b) => a + b, 0);
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
   const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   function syncRows() { if (S && S.round !== rowsRound) { rows = {}; rowsRound = S.round; } }
 
   function buildParty() {
-    $('party').innerHTML = B.PARTY.map(p => `<div class="member" data-id="${p.id}">` + (p.id === 'momotaro' ? '<div id="m-bonus" class="m-bonus" hidden></div>' : '') +
+    $('party').innerHTML = [B.HERO].concat(B.PARTY).map(p => `<div class="member" data-id="${p.id}">` + (p.id === B.HERO.id ? '<div id="m-bonus" class="m-bonus" hidden></div>' : '') +
       `<img class="spr" src="assets/sprites/${p.sprite}-side-1.png" data-sprite="${p.sprite}" alt="${p.name}"></div>`).join('');
   }
   buildParty();
@@ -104,29 +82,29 @@
     for (const img of document.querySelectorAll('#party .spr')) img.src = `assets/sprites/${img.dataset.sprite}-side-${stepPose}.png`;
   }, 520);
   // 画像は先に読んでおく
-  for (const p of B.PARTY) for (const k of [1, 2]) { const i = new Image(); i.src = `assets/sprites/${p.sprite}-side-${k}.png`; }
+  for (const p of [B.HERO].concat(B.PARTY)) for (const k of [1, 2]) { const i = new Image(); i.src = `assets/sprites/${p.sprite}-side-${k}.png`; }
 
   const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png', red: 'assets/oni/oni-red-flipped.png' };
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
-  let dispParty = {};        // 画面に出している一行のHP（赤鬼の攻撃は1人ずつ減らして見せる）
+  let dispParty = {};        // 画面に出している一行のHP（鬼の反撃は1人ずつ減らして見せる）
   let dispRound = 1;         // 画面に出しているターン（鬼の番の演出中は、まだその周のまま）
 
   function startBattle(kind) {
-    clearTimeout(rlTimer);
-    $('roulette').hidden = true;
-    S = B.create({ oni: kind === 'red' ? 'red' : 'blue' });
+    $('rank').hidden = true;
+    S = B.create({ oni: kind });
     dispHp = S.oniHp; dispParty = Object.assign({}, S.hp);
     $('oni-max').textContent = S.oniMax;
     $('oni-img').src = ONI_IMG[S.oniKind]; $('oni-img').alt = oniName();
     $('oni-name').textContent = oniName();
     $('oni').className = 'oni ' + S.oniKind;
+    $('field').className = 'field ' + S.oniKind; // 背景：赤鬼＝洞窟／青鬼＝森
     for (const m of document.querySelectorAll('#party .member')) m.classList.remove('down');
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');
     mark('battle_start', { oni: S.oniKind, oniHp: S.oniHp });
     rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round;
     talk('', '');
-    nextActor();
+    nextStep();
   }
 
   function renderAll(cursorWho) {
@@ -137,23 +115,20 @@
     // 番の表示：その人が列から少し左へはみ出す（▼やハイライトの代わり）。鬼は少し前（右）へ出る
     for (const m of document.querySelectorAll('#party .member')) {
       m.classList.toggle('now', who === m.dataset.id && !S.over);
-      m.classList.toggle('rest', !!S.restNow[m.dataset.id]);
       m.classList.toggle('down', dispParty[m.dataset.id] <= 0);
     }
     $('oni').classList.toggle('now', who === 'oni' && !S.over);
-    // 桃太郎のところに、チェーンで溜まったボーナス（連続攻撃の回数）を「＋●」で
+    // 桃太郎のところに、チェーンで溜まった倍率を「×2」で
     const mb = $('m-bonus');
-    const chainNow = dispChain != null ? dispChain : S.chain;
-    mb.hidden = !(chainNow > 0) || S.over || dispParty.momotaro <= 0;
-    mb.textContent = '＋' + chainNow;
-    // ステータス行：「ももたろう　HP 10 / 30　⚀⚁⚂　12　＋6　⇧」（目を出したあとも、その周のあいだは残す。鬼に奪われた目は印つき）
+    mb.hidden = !(S.chain > 0) || S.over;
+    mb.textContent = '×' + B.multOf(S);
+    // ステータス行（家来3人）：「いぬ　HP 10/30　⚀⚁⚂　12　⇧」（目はその周のあいだ残す。鬼に奪われた目は印つき、合計は残りの数に色替え）
     $('stat').innerHTML = B.PARTY.map(p => {
       const r = rows[p.id], hp = Math.max(0, dispParty[p.id]);
-      const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen && r.stolen.includes(i) ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
+      const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row${hp <= 0 ? ' down' : ''}" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
         `<span class="st-hp">HP <b class="${hp <= 0 ? 'zero' : hp <= B.PARTY_HP / 3 ? 'low' : ''}">${hp}</b>/${B.PARTY_HP}</span>` +
-        `<span class="st-dice">${dice}</span><b class="st-sum">${r ? r.sum : ''}</b>` +
-        `<span class="st-bonus">${p.id === 'momotaro' && chainNow > 0 && hp > 0 ? '＋' + chainNow : ''}</span>` +
+        `<span class="st-dice">${dice}</span><b class="st-sum${r && r.stolen != null ? ' cut' : ''}">${r ? r.sum : ''}</b>` +
         `<span class="st-chain">${r && r.chain ? `<i aria-label="チェーン">${CHAIN_ARROW}</i>` : ''}</span></div>`;
     }).join('');
   }
@@ -193,40 +168,33 @@
   const turnTitle = c => `${turnName(c)}の ばん！`;
   // カメラ枠の上の案内（読み取りの状態など）
   function guide(main, sub) { $('stage-ask').innerHTML = (main || '') + (sub ? `<small>${sub}</small>` : ''); }
-  const SKIP_TEXT = { hifumi: 'ヒフミで 1回やすみ', shigoro: 'シゴロで おにの ばん なし', 'oni-shigoro': 'おにの シゴロで 1回やすみ', nodice: 'うばう目が ない' }; // 左下には出さない（ボタンだけ）
 
-  // 次の番へ（休みの番は飛ばして実況で知らせる）
-  function nextActor() {
+  // 次の手順へ：家来が振る → 鬼が奪う（自動）→ 桃太郎の号令（ボタン）→ 鬼の反撃（自動）→ 次のターン
+  function nextStep() {
     if (S.over) return finish();
-    const skipped = B.skipRests(S);
-    showSkips(skipped, 0);
-  }
-  function showSkips(list, k) {
-    if (k >= list.length) return S.over ? finish() : beginWait();
-    const sk = list[k];
-    mark('skip', { who: sk.who, why: sk.why, round: sk.round });
-    if (sk.why === 'down') return showSkips(list, k + 1); // 倒れている仲間は黙って飛ばす
-    phase = 'wait'; stopReading(); dispRound = S.round;
-    renderAll(sk.who);
-    guide('');
-    cmdKey = ''; // 休みが続いても「つぎへ」を作り直す
-    setCmd(`${B.nameOf(sk.who)}は おやすみ`, [{ label: SKIP_TEXT[sk.why], disabled: true }, { label: 'つぎへ', act: () => showSkips(list, k + 1) }]);
-  }
-  function beginWait() {
+    const c = B.current(S);
+    if (c.kind === 'steal') return oniSteal();
+    if (c.kind === 'counter') return oniCounter();
     phase = 'wait';
     stopReading();
-    const c = B.current(S);
     rowBackup = null; dispRound = S.round;
     renderAll();
     guide('');
-    $('stage-pause').hidden = false;
     cmdKey = '';
-    if (c.kind === 'steal') { // 鬼は振らない：一行の目から3つ奪う
-      $('stage-pause').innerHTML = `👹 ${oniName()}が みんなの目を<br>うばいにくる！`;
-      return setCmd(turnTitle(c), [{ label: 'おにの ばん', act: oniTurn }]);
+    if (c.kind === 'attack') {
+      pause('⚔️ ももたろうの ごうれいで<br>いっせいこうげき！');
+      return setCmd(turnTitle(c), [{ label: 'いっせい<br>こうげき', act: partyAttack }]);
     }
-    $('stage-pause').innerHTML = '🎲 サイコロを ふったら<br>「振ったらタップ」を おしてね';
+    pause('🎲 サイコロを ふったら<br>「振ったらタップ」を おしてね');
     setCmd(turnTitle(c), [{ label: '振ったらタップ', act: beginReading }]);
+  }
+  function pause(html) { $('stage-pause').hidden = false; $('stage-pause').innerHTML = html; }
+  function busy(html) { // 演出中：ボタンを消してカメラ枠に一言
+    phase = 'busy';
+    stopReading();
+    pause(html);
+    setCmd('', []);
+    guide('');
   }
 
   /* ---------- 読み取り（チンチロモンスターの仕組みをそのまま） ---------- */
@@ -272,7 +240,7 @@
       guide(`<span class="ask-dice">${vals.map(die).join('')}</span> を よみとった！`);
       { // 読み取った目をその人の行へ（チェーンは攻撃したときに付く）。新しい周の最初の目で、前の周の行（奪われた印も）を消す
         if (!rowBackup) { syncRows(); rowBackup = { who: c.who, row: rows[c.who] }; }
-        rows[c.who] = Object.assign({}, rows[c.who], { dice: vals, sum: sumOf(vals) }); // 合計＝チェーンで比べる数
+        rows[c.who] = Object.assign({}, rows[c.who], { dice: vals, sum: B.sumOf(vals) });
         renderAll();
       }
       $('chips').hidden = true;
@@ -360,75 +328,71 @@
   };
   $('manual-cancel').onclick = () => { $('manual').hidden = true; };
 
-  /* ---------- 攻撃・回復 ---------- */
+  /* ---------- 1ラウンドの手順（計算は battle.js、ここは見せ方） ---------- */
+  // 1. 家来が溜める（きびだんごを食べる）。1・1・1 なら即勝ち（battle.js の PARTY_PINZORO_WINS）
   async function act(vals) {
     if (phase !== 'reading') return;
-    phase = 'busy';
-    stopReading();
-    $('stage-pause').hidden = false;
-    $('stage-pause').innerHTML = '⚔️ こうげき中…';
-    const c = B.current(S);
-    setCmd(turnTitle(c), [{ label: '…', disabled: true }]);
-    guide('');
-    const ev = B.apply(S, vals);
+    busy('🍡 パワーを ためている…');
+    const ev = B.roll(S, vals);
     rowBackup = null;
-    if (ev.chainUp && rows[ev.who]) rows[ev.who].chain = ev.chain; // 出目越えした人の行にチェーンを残す
-    mark('event', { who: ev.who, kind: ev.kind, round: ev.round, dice: ev.dice, sum: ev.sum, yaku: ev.yaku.name, value: ev.value, from: ev.from, to: ev.to, chain: ev.chain, chainUp: ev.chainUp, hits: ev.hits.map(h => h.dmg) });
-    dispChain = ev.who === 'momotaro' ? ev.chain : null; // 連続攻撃が終わるまで ＋● を出しておく
-    renderAll(ev.who); // ⇧・＋● は攻撃の前に出す（鬼のHPは演出で減らす）
-    const yname = ev.instant ? 'ピンゾロ' : ev.yaku.name, isYaku = ev.yaku.id !== 'none';
-    talk(isYaku ? yname : '', '');                    // 役が出たときだけ：役名（演出の第1段と同時）
-    await animate(ev);
-    dispChain = null;
-    if (isYaku) talk(yname, resultText(ev));          // 結果
-    renderAll();
-    if (ev.over) return finish();
-    nextActor();
-  }
-  // 鬼の番：一行の目（ステータス行に残っている目）から一番強い3つを奪って、青鬼は回復／赤鬼は攻撃
-  async function oniTurn() {
-    if (phase !== 'wait') return;
-    phase = 'busy';
-    stopReading();
-    $('stage-pause').hidden = false;
-    $('stage-pause').innerHTML = `👹 ${oniName()}が 目を うばった！`;
-    const c = B.current(S);
-    setCmd(turnTitle(c), [{ label: '…', disabled: true }]);
-    guide('');
-    const ev = B.steal(S);
-    mark('event', { who: 'oni', kind: 'steal', action: ev.action, round: ev.round, dice: ev.dice, picks: ev.picks.map(p => p.who + p.i), yaku: ev.yaku.name, value: ev.value,
-      from: ev.from, to: ev.to, amount: ev.amount, hits: ev.hits && ev.hits.map(h => ({ who: h.who, from: h.from, to: h.to, down: h.down })) });
-    const yname = ev.instant ? 'ピンゾロ' : ev.yaku.name, isYaku = ev.yaku.id !== 'none';
-    await stealFx(ev);                                // 奪った3つが鬼へ飛んでいく
-    talk(isYaku ? yname : '', '');
-    await animateOni(ev);
-    if (isYaku) talk(yname, resultText(ev));
-    dispParty = Object.assign({}, S.hp);
-    renderAll();
-    if (ev.over) return finish();
-    nextActor();
-  }
-  function resultText(ev) {
-    const sep = ' ／ ', on = B.nameOf('oni', S.oniKind);
-    if (ev.kind === 'steal') {
-      let t = `<span class="talk-dice">${ev.dice.map(die).join('')}</span>を うばった` + sep;
-      if (ev.instant) return t + `<b class="red">${on}の かち</b>`;
-      if (ev.action === 'heal') t += `${on} ${ev.amount} かいふく` + (ev.to >= S.oniMax && ev.amount < ev.value ? '（まんたん）' : '');
-      else {
-        t += ev.hits.map(h => `${B.nameOf(h.who)} ${h.dealt}`).join('・') + ' ダメージ';
-        const downs = ev.hits.filter(h => h.down).map(h => B.nameOf(h.who));
-        if (downs.length) t += sep + downs.join('・') + ' たおれた';
-      }
-      if (ev.rest === 'weakest') t += sep + `${B.nameOf(ev.restWho)} つぎの ターン やすみ`;
-      if (ev.rest === 'self') t += sep + 'おに つぎの ターン やすみ';
-      return t;
+    if (ev.chainUp) rows[ev.who].chain = true;
+    mark('event', { who: ev.who, kind: ev.kind, round: ev.round, dice: ev.dice, sum: ev.sum, chain: ev.chain, chainUp: ev.chainUp, instant: ev.instant });
+    renderAll(ev.who);
+    if (ev.chainUp) $('m-bonus').animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: T(450), easing: 'ease-out' });
+    if (ev.instant) {
+      talk('ピンゾロ', '');
+      await yakuWindow('ピンゾロ！', true);
+      await gulpFx(ev.who);
+      const b = burstFx(ev.who);
+      setOniHp(0);
+      await Promise.all([b, pop('いちげき!!', 'dmg')]);
+      return finish();
     }
-    if (ev.instant) return `${B.nameOf(ev.who)} → いちげきひっさつ`;
-    let t = ev.hits.length > 1 ? `${B.nameOf(ev.who)} ${ev.hits.length}れんぞく → ${on}に ${ev.hits.map(h => h.dmg).join('＋')} ダメージ` : `${B.nameOf(ev.who)} → ${on}に ${ev.dealt} ダメージ`;
-    if (ev.chainUp) t += sep + `<b class="gold">チェーン${ev.chain}</b>`;
-    if (ev.oniBlocked) t += sep + 'おにの ばん なし';
-    if (ev.rest === 'self') t += sep + 'つぎの ターン やすみ';
-    return t;
+    await gulpFx(ev.who);
+    nextStep();
+  }
+  // 2. 鬼が一人1つずつ奪う。3つとも1なら赤きびだんごの即負け
+  async function oniSteal() {
+    busy(`👹 ${oniName()}が 目を うばった！`);
+    const ev = B.steal(S);
+    mark('event', { who: 'oni', kind: ev.kind, round: ev.round, dice: ev.dice, picks: ev.picks.map(p => p.who + p.i), redDango: ev.redDango });
+    renderAll('oni');
+    await stealFx(ev);
+    if (ev.redDango) {
+      talk('あかい きびだんご', `<span class="talk-dice">${ev.dice.map(die).join('')}</span>が そろってしまった…`);
+      await yakuWindow('あかい きびだんご！', true);
+      await anim($('oni-img'), [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 700);
+    }
+    nextStep();
+  }
+  // 3. 桃太郎が前に出て、全員で一斉攻撃
+  async function partyAttack() {
+    if (phase !== 'wait') return;
+    busy('⚔️ いっせいこうげき！');
+    talk('', '');
+    const ev = B.attack(S);
+    mark('event', { who: ev.who, kind: ev.kind, round: ev.round, parts: ev.parts, charge: ev.charge, mult: ev.mult, dmg: ev.dmg, from: ev.from, to: ev.to });
+    renderAll(ev.who);
+    const hero = rectIn(document.querySelector('#party .member[data-id="momotaro"] .spr'));
+    await pop(`ため ${ev.charge}` + (ev.mult > 1 ? ` ×${ev.mult}` : ''), 'note', 0, { x: hero.x - hero.w * 1.1, y: hero.y + hero.h * 0.95 });
+    await swingFx(() => {
+      setOniHp(ev.to);
+      return Promise.all([pop(ev.dmg, 'dmg')].concat(ev.parts.map(p => burstFx(p.who))));
+    });
+    nextStep();
+  }
+  // 4. 鬼の反撃：奪った目の役 → 犬→雉→猿 の順に1人ずつ
+  async function oniCounter() {
+    busy(`👹 ${oniName()}の はんげき！`);
+    const ev = B.counter(S);
+    mark('event', { who: 'oni', kind: ev.kind, round: ev.round, dice: ev.dice, yaku: ev.yaku.name, value: ev.value, hits: ev.hits });
+    renderAll('oni');
+    const isYaku = ev.yakuId !== 'none';
+    if (isYaku) talk(ev.yaku.name, '');               // 役が出たときだけ：役名 → 結果
+    await yakuWindow(ev.yaku.name, ev.special, ev.dice);
+    await cascadeFx(ev);
+    if (isYaku) talk(ev.yaku.name, ev.hits.map(h => `${B.nameOf(h.who)} ${h.dealt}`).join('・') + ' ダメージ');
+    nextStep();
   }
 
   /* ---------- 演出（3段：役名ウィンドウ → 対象中心のエフェクト → 数字ポップ） ---------- */
@@ -453,9 +417,9 @@
 
   // 第1段：役名ウィンドウ（通常 約0.8秒／特別役 約1.5秒。タップでスキップ。この間ほかの演出は始めない）
   let yakuSkip = null;
-  function yakuWindow(text, special) {
+  function yakuWindow(text, special, dice) {
     const w = $('yaku-win');
-    w.textContent = text;
+    w.innerHTML = (dice ? `<span class="talk-dice">${dice.map(die).join('')}</span> ` : '') + text;
     w.className = 'yaku-win' + (special ? ' special' : '');
     w.hidden = false;
     mark('anim1_yaku', { text, ms: special ? YAKU_SPECIAL_MS : YAKU_MS });
@@ -467,10 +431,10 @@
   }
   $('field').addEventListener('click', () => { if (yakuSkip) yakuSkip(); });
 
-  // 第2段：キャラは定位置のまま、鬼を中心に粒子と光の輪。攻撃したキャラの口元へ きびだんごが吸い込まれる
-  const COLORS = { inu: ['#fff', '#ffe27a'], saru: ['#ffb347', '#fff1a8'], kiji: ['#7dff9a', '#d8ffb0'], momotaro: ['#fff', '#ffd1e0'] };
-  async function attackFx(who) {
-    mark('anim2_fx', { who, style: 'burst' });
+  const COLORS = { inu: ['#fff', '#ffe27a'], saru: ['#ffb347', '#fff1a8'], kiji: ['#7dff9a', '#d8ffb0'] };
+  // 溜め：振った家来の口元へ きびだんごが吸い込まれる
+  async function gulpFx(who) {
+    mark('anim_gulp', { who });
     const m = document.querySelector(`#party .member[data-id="${who}"] .spr`), mr = rectIn(m);
     const mouth = { x: mr.x + mr.w * 0.3, y: mr.y + mr.h * 0.47 };
     const d = el('fx-dango', mouth.x - 30, mouth.y - 18, DANGO);
@@ -478,7 +442,13 @@
       { transform: 'translate(calc(-50% + 30px), calc(-50% + 18px)) scale(.15)', opacity: 0.2 }], 520, { easing: 'ease-in' });
     m.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px) scale(1.06)' }, { transform: 'translateY(0)' }], { duration: T(300), delay: T(360) });
     await gulp; d.remove();
-    const o = oniBody(), [c1, c2] = COLORS[who] || COLORS.inu;
+    await wait(120);
+  }
+  // 攻撃：家来は列から飛び出すしぐさ、鬼を中心に粒子と光の輪
+  async function burstFx(who) {
+    mark('anim2_fx', { who, style: 'burst' });
+    document.querySelector(`#party .member[data-id="${who}"] .spr`).animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-24px) scale(1.06)' }, { transform: 'translateX(0)' }], { duration: T(420), easing: 'ease-out' });
+    const o = oniBody(), [c1, c2] = COLORS[who];
     const ring = el('fx-ring', o.x, o.y); ring.style.borderColor = c1;
     const ps = [];
     for (let i = 0; i < 16; i++) {
@@ -489,80 +459,39 @@
     $('oni-img').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: T(320) });
     await Promise.all([anim(ring, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 560).then(() => ring.remove())].concat(ps));
   }
-  // 桃太郎だけ：鬼のそばへ前進して剣を振り下ろす（横向きスプライト1枚＋移動・回転＋斬撃の弧＋鬼の白フラッシュ）
-  // 連続攻撃（1＋チェーン数）は、鬼のそばに留まったまま間を空けずに斬る。onHit(k) で数字とHPを出す
-  async function swingFx(times, onHit) {
-    mark('anim2_fx', { who: 'momotaro', style: 'swing', times });
+  // 桃太郎：隊列から前へ出て号令し、鬼のそばで剣を振り下ろす。当たった瞬間に onHit（数字・HP・家来の攻撃）
+  async function swingFx(onHit) {
+    mark('anim2_fx', { who: 'momotaro', style: 'swing' });
     const m = document.querySelector('#party .member[data-id="momotaro"] .spr'), mr = rectIn(m), orc = rectIn($('oni-img'));
     const ghost = document.createElement('img');
     ghost.src = 'assets/sprites/momotaro-side-1.png'; ghost.className = 'fx-hero';
     Object.assign(ghost.style, { left: mr.x + 'px', top: mr.y + 'px', width: mr.w + 'px', height: mr.h + 'px' });
     fx.appendChild(ghost); m.style.visibility = 'hidden';
     const tx = orc.x + orc.w * 0.66 - mr.x, ty = orc.y + orc.h * 0.30 - mr.y;
-    const at = (r, s) => `translate(${tx}px, ${ty}px) rotate(${r}deg) scale(${s || 1.15})`;
+    const at = r => `translate(${tx}px, ${ty}px) rotate(${r}deg) scale(1.15)`;
     const oi = $('oni-img'), o = oniBody();
     await anim(ghost, [{ transform: 'translate(0,0)' }, { transform: at(0) }], 300, { easing: 'ease-in-out' });
-    let last = Promise.resolve();
-    for (let k = 0; k < times; k++) {
-      const fwd = k % 2 === 0; // 2回目からは振り上げ・振り下ろしを交互に（返す刀）
-      await anim(ghost, [{ transform: at(k ? (fwd ? -38 : 18) : 0) }, { transform: at(fwd ? 18 : -38) }], k ? 90 : 150); // ふりかぶる
-      const slash = el('fx-slash', o.x + orc.w * 0.05, o.y - orc.h * 0.1 + (k % 2) * 16);
-      const sw = anim(ghost, [{ transform: at(fwd ? 18 : -38) }, { transform: at(fwd ? -38 : 18) }], 120, { easing: 'ease-in' });
-      const sl = anim(slash, [{ transform: `translate(-50%,-50%) rotate(${fwd ? -40 : 200}deg) scale(.6)`, opacity: 0 }, { transform: `translate(-50%,-50%) rotate(${fwd ? 10 : 160}deg) scale(1)`, opacity: 1, offset: 0.45 },
-        { transform: `translate(-50%,-50%) rotate(${fwd ? 30 : 140}deg) scale(1.08)`, opacity: 0 }], 300).then(() => slash.remove());
-      await sw;
-      oi.classList.add('flash');
-      last = onHit(k) || last;
-      await wait(70); oi.classList.remove('flash');
-      if (k === times - 1) await sl;
-    }
-    await anim(ghost, [{ transform: at(times % 2 ? -38 : 18) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 240, { easing: 'ease-in-out' });
+    await anim(ghost, [{ transform: at(0) }, { transform: at(18) }], 180); // ふりかぶる
+    const slash = el('fx-slash', o.x + orc.w * 0.05, o.y - orc.h * 0.1);
+    const sl = anim(slash, [{ transform: 'translate(-50%,-50%) rotate(-40deg) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(10deg) scale(1)', opacity: 1, offset: 0.45 },
+      { transform: 'translate(-50%,-50%) rotate(30deg) scale(1.08)', opacity: 0 }], 300).then(() => slash.remove());
+    await anim(ghost, [{ transform: at(18) }, { transform: at(-38) }], 120, { easing: 'ease-in' });
+    oi.classList.add('flash');
+    const hit = onHit();
+    await wait(70); oi.classList.remove('flash');
+    await sl;
+    await anim(ghost, [{ transform: at(-38) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 240, { easing: 'ease-in-out' });
     ghost.remove(); m.style.visibility = '';
-    return last;
-  }
-  // 回復：鬼を中心にした緑の光
-  async function healFx() {
-    mark('anim2_fx', { who: 'oni', style: 'heal' });
-    const o = oniBody();
-    const ring = el('fx-ring heal', o.x, o.y), glow = el('fx-glow', o.x, o.y);
-    const ps = [];
-    for (let i = 0; i < 18; i++) {
-      const x = o.x + (Math.random() - 0.5) * o.r.w * 0.8, y = o.y + o.r.h * (0.1 + Math.random() * 0.3);
-      const p = el('fx-spark heal', x, y);
-      ps.push(anim(p, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.3 },
-        { transform: `translate(-50%, calc(-50% - ${80 + Math.random() * 90}px)) scale(.5)`, opacity: 0 }], 650 + Math.random() * 250, { delay: T(Math.random() * 200) }).then(() => p.remove()));
-    }
-    $('oni-img').classList.add('healing');
-    await Promise.all([anim(ring, [{ transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.4 }, { transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }], 700).then(() => ring.remove()),
-      anim(glow, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], 800).then(() => glow.remove())].concat(ps));
-    $('oni-img').classList.remove('healing');
+    await hit;
   }
   // 第3段：数字ポップ（白太字＋黒縁。小→大に弾んで、少し浮いて消える。約0.9秒）
   function pop(text, kind, k, at) {
     mark('anim3_pop', { text: String(text), kind });
     const o = at || oniBody(), dx = k ? ((k % 2 ? -1 : 1) * 28 * Math.ceil(k / 2)) : 0, dy = k ? -18 * k : 0;
-    const p = el('fx-pop' + (kind === 'heal' ? ' heal' : kind === 'note' ? ' note' : ''), o.x + dx, o.y + dy, String(text));
+    const p = el('fx-pop' + (kind === 'note' ? ' note' : ''), o.x + dx, o.y + dy, String(text));
     return anim(p, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 1, offset: 0.18 },
       { transform: 'translate(-50%,-50%) scale(.95)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.4 },
       { transform: 'translate(-50%, calc(-50% - 22px)) scale(1)', opacity: 1, offset: 0.78 }, { transform: 'translate(-50%, calc(-50% - 34px)) scale(1)', opacity: 0 }], POP_MS, { easing: 'linear' }).then(() => p.remove());
-  }
-
-  async function animate(ev) {
-    const name = ev.instant ? 'ピンゾロ！' : ev.yaku.name;
-    await yakuWindow(name, ev.special);
-    const hit = k => { // k 回目の数字とHP
-      const h = ev.hits[k];
-      if (!h) return null;
-      const p = pop(ev.instant ? 'いちげき!!' : h.dmg, 'dmg', k);
-      setOniHp(h.to);
-      return p;
-    };
-    let p;
-    if (ev.who === 'momotaro') p = await swingFx(ev.hits.length, hit);
-    else { await attackFx(ev.who); p = hit(0); }
-    renderAll(ev.who);
-    if (ev.chainUp && $('m-bonus') && !$('m-bonus').hidden) $('m-bonus').animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: T(450), easing: 'ease-out' });
-    await p;
   }
 
   // 奪う：ステータス行の3つの目が鬼の口へ飛んでいき、吸い込まれる。元の目には「奪われた」印
@@ -574,7 +503,7 @@
       const d = document.querySelector(`.stat-row[data-id="${p.who}"] .sd[data-i="${p.i}"]`);
       return d ? d.getBoundingClientRect() : { left: mouth.x, top: window.innerHeight, width: 16, height: 16 };
     });
-    for (const p of ev.picks) if (rows[p.who]) rows[p.who].stolen = (rows[p.who].stolen || []).concat([p.i]);
+    for (const p of ev.picks) { const r = rows[p.who]; r.stolen = p.i; r.sum = S.rolled[p.who].left; }
     renderAll('oni');
     const flights = ev.picks.map((p, k) => {
       const r = starts[k], f = document.createElement('div');
@@ -591,24 +520,8 @@
     await anim($('oni-img'), [{ transform: 'scale(1)' }, { transform: 'scale(1.08, .94)' }, { transform: 'scale(1)' }], 260); // ごくん
   }
 
-  // 鬼の番の演出：役名 → 回復（青）／一行へのカスケード攻撃（赤） → 数字
-  async function animateOni(ev) {
-    await yakuWindow(ev.instant ? 'ピンゾロ！' : ev.yaku.name, ev.special);
-    if (ev.instant) { // 鬼がピンゾロを奪った：即勝ち
-      mark('anim2_fx', { who: 'oni', style: 'pinzoro' });
-      $('oni-img').classList.add('healing');
-      await anim($('oni-img'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 600);
-      $('oni-img').classList.remove('healing');
-      await pop('ピンゾロ!!', 'note');
-      return;
-    }
-    if (ev.action === 'heal') {
-      await healFx();
-      const p = pop('+' + ev.amount, 'heal');
-      setOniHp(ev.to);
-      await p;
-      return;
-    }
+  // 反撃：下の家来から1人ずつ
+  async function cascadeFx(ev) {
     mark('anim2_fx', { who: 'oni', style: 'cascade' });
     await anim($('oni-img'), [{ transform: 'translateX(0)' }, { transform: 'translateX(26px) scale(1.05)' }, { transform: 'translateX(0)' }], 360, { easing: 'ease-in-out' });
     for (const h of ev.hits) { // 下の仲間から1人ずつ
@@ -639,13 +552,13 @@
     stopReading();
     renderAll(null);
     const party = S.winner === 'party';
-    mark('finish', { winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: Object.assign({}, S.hp) });
+    mark('finish', { winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: Object.assign({}, S.hp), best: Object.assign({}, S.best) });
     $('stage-pause').hidden = false;
     $('stage-pause').innerHTML = party ? '🎉 しょうり！' : '👹 まけ…';
     $('oni').classList.toggle('defeated', party);
     $('oni').classList.toggle('win', !party);
     const yw = $('yaku-win');
-    yw.textContent = party ? 'たおした！' : S.why === 'pinzoro' ? 'うばわれた…' : 'ぜんめつ…';
+    yw.textContent = party ? 'たおした！' : S.why === 'reddango' ? 'あかい きびだんご…' : 'ぜんめつ…';
     yw.className = 'yaku-win'; yw.hidden = false;
     guide('');
     setCmd(party ? 'しょうり！' : 'まけ…', [{ label: 'けっかを みる', act: showResult }]);
@@ -660,15 +573,24 @@
     const on = oniName();
     $('result-text').innerHTML = party
       ? (S.why === 'pinzoro' ? `ピンゾロで いちげきひっさつ！<br>${S.round}ターン目で ${on}を たおした！` : `${S.round}ターン目で ${on}を たおした！`)
-      : S.why === 'pinzoro' ? `${on}に ピンゾロを うばわれた…<br>${on}の のこりHP ${S.oniHp}` : `${S.round}ターン目で 一行が ぜんめつ…<br>${on}の のこりHP ${S.oniHp}`;
+      : S.why === 'reddango' ? `あかい きびだんごを 3つ うばわれた…<br>${on}の のこりHP ${S.oniHp}` : `${S.round}ターン目で 一行が ぜんめつ…<br>${on}の のこりHP ${S.oniHp}`;
+    // ベスト溜め（奪われずに残った合計の1ターン最大）の順位。1位がMVP（1度も攻撃していなければMVPなし）
+    $('result-rank').innerHTML = '<div class="rk-head">ベストため</div>' + B.ranking(S).map(x => {
+      const mvp = x.rank === 1 && x.best > 0;
+      return `<div class="rk-row${mvp ? ' mvp' : ''}"><span class="rk-no">${x.rank}い</span><img src="assets/sprites/${x.who}-front-1.png" alt=""><span class="rk-name">${B.nameOf(x.who)}</span>${mvp ? '<em>MVP</em>' : ''}<b>${x.best}</b></div>`;
+    }).join('');
+    const next = party && S.oniKind === 'red'; // 赤鬼を倒したら青鬼への挑戦を案内
+    $('btn-next').hidden = !next;
+    if (next) $('btn-next').innerHTML = `▶ ${B.ONI.blue.name}に いどむ<small>討伐確率 ${B.ONI.blue.rate}%</small>`;
     if (AUTO) { // ヘッドレス確認用の出力
       const out = $('test-out');
-      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, log: testLog });
+      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, ranking: B.ranking(S), log: testLog });
       document.title = 'DONE ' + S.winner;
     }
   }
-  $('btn-again').onclick = () => { $('result').hidden = true; phase = 'off'; openRoulette(); };
-  $('btn-title').onclick = () => { $('result').hidden = true; phase = 'off'; $('roulette').hidden = true; show('screen-title'); };
+  $('btn-next').onclick = () => { $('result').hidden = true; startBattle('blue'); };
+  $('btn-again').onclick = () => { $('result').hidden = true; phase = 'off'; openRank(); };
+  $('btn-title').onclick = () => { $('result').hidden = true; phase = 'off'; $('rank').hidden = true; show('screen-title'); };
 
   // ヘッドレス確認用：自動でボタンを押す
   function autoClick(btn) {
@@ -904,5 +826,5 @@
 
   window.__chiro = { get state() { return S; }, get phase() { return phase; }, log: testLog, onMark: null };
   if (AUTO) autoClick($('btn-start'));
-  else if (Q.has('rl')) openRoulette(); // 確認用：開いたらすぐルーレット
+  else if (Q.has('rank')) openRank();
 })();

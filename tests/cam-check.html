@@ -4,12 +4,12 @@
 <script>
   const f = document.getElementById('f'), out = document.getElementById('out');
   const d = () => f.contentDocument, click = sel => { const b = d().querySelector(sel); if (b) b.click(); return !!b; };
-  const steps = [() => click('#btn-start'), () => click('#rl-go'), () => click('#cmd-list button:not([disabled])'), () => {
+  const steps = [() => click('#btn-start'), () => click('#cmd-list button:not([disabled])'), () => {
     const w = f.contentWindow;
     out.textContent = JSON.stringify({ phase: w.__chiro.phase, log: w.__chiro.log.map(e => e.type), talk: d().getElementById('talk').innerText,
       cmd: d().getElementById('cmd').innerText, videoW: d().getElementById('video').videoWidth, overlayW: d().getElementById('overlay').width });
     new Image().src = '/__report?' + encodeURIComponent(out.textContent); // サーバーのログに残す
   }];
-  const delays = [800, 5000, 3000, 4000];
+  const delays = [800, 3000, 4000];
   let k = 0; const next = () => { if (k < steps.length) setTimeout(() => { steps[k++](); next(); }, delays[k]); }; f.onload = next;
 </script>

@@ -49,25 +49,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #btn-start { max-width: 320px; text-align: center; }
 .title-note { margin: 4px 0 0; font-size: 13px; color: #c9c2e6; font-weight: 500; }
 
-/* ルーレット */
-.roulette { position: absolute; inset: 0; background: rgba(5, 4, 15, .93); display: flex; flex-direction: column; justify-content: center; padding: 22px 18px; gap: 14px; z-index: 20; }
-.rl-head { padding: 12px; text-align: center; font-size: 19px; }
-.rl-cards { display: flex; gap: 12px; }
-.rl-card {
-  flex: 1; border-radius: 10px; padding: 10px 6px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  border: 4px solid #444; background: #1a1626; opacity: .45; transform: scale(.94); transition: opacity .08s, transform .08s;
-}
-.rl-card img { width: 100%; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
-.rl-card b { font-size: 20px; }
-.rl-card small { font-size: 12px; color: #ddd; }
-.rl-card.red.lit { border-color: #ff4d4d; background: #3b1010; opacity: 1; transform: scale(1); box-shadow: 0 0 24px rgba(255, 60, 60, .6); }
-.rl-card.blue.lit { border-color: #4da3ff; background: #0f1f3d; opacity: 1; transform: scale(1); box-shadow: 0 0 24px rgba(60, 140, 255, .6); }
-.roulette.stopped .rl-card.lit { animation: rl-win .5s ease-out 2; }
-@keyframes rl-win { 50% { transform: scale(1.06); } }
-.rl-msg { padding: 14px; text-align: center; font-size: 17px; line-height: 1.6; }
-.rl-msg b { font-size: 22px; }
-.rl-msg b.red { color: #ff8a8a; } .rl-msg b.blue { color: #9fd0ff; }
-.rl-actions .win-btn { text-align: center; }
+/* 階級えらび */
+.rank { position: absolute; inset: 0; background: rgba(5, 4, 15, .93); display: flex; flex-direction: column; justify-content: center; padding: 22px 18px; gap: 14px; z-index: 20; }
+.rank-head { padding: 12px; text-align: center; font-size: 19px; }
+.rank-cards { display: flex; gap: 12px; }
+.rank-card { flex: 1; min-width: 0; border-radius: 10px; padding: 10px 6px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 4px solid #ff4d4d; background: #3b1010; box-shadow: 0 0 18px rgba(255, 60, 60, .45); }
+.rank-card.blue { border-color: #4da3ff; background: #0f1f3d; box-shadow: 0 0 18px rgba(60, 140, 255, .45); }
+.rank-card:active { transform: scale(.97); filter: brightness(1.25); }
+.rank-card img { width: 100%; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
+.rank-card b { font-size: 20px; }
+.rank-card small { font-size: 13px; color: #ddd; }
+.rank-rate { font-size: 14px; white-space: nowrap; }
+.rank-rate em { font-style: normal; font-size: 24px; color: #ffe14d; }
 
 /* ===== バトル画面：縦に カメラ → 実況 → フィールド → 下部2窓 ===== */
 #screen-battle { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); background: #06060f; }
@@ -105,16 +98,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* バトルフィールド */
 .field {
   flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border-radius: 6px; container-type: size;
-  background: radial-gradient(ellipse at 40% 35%, #2b1d4a 0%, #160f2a 60%, #0a0716 100%);
+  background: #0a0716 50% 100% / cover no-repeat; image-rendering: pixelated;
   --m: min(22.5cqh, 21.5cqw);  /* 一行1人の高さ（鬼はこの3.4倍） */
 }
-.ground { position: absolute; left: -10%; right: 8%; bottom: 3%; height: 30%; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, #6b5233 0%, #3a2c1f 60%, transparent 72%); }
+.field.red { background-image: url(assets/bg/cave-dark.png); }
+.field.blue { background-image: url(assets/bg/forest.png); }
 .round-tag { position: absolute; left: 8px; top: 6px; font-size: 13px; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, .5); border: 1px solid #777; z-index: 3; }
 
 .oni { position: absolute; left: 4px; bottom: 3%; width: calc(var(--m) * 3.4 * 0.936); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 .oni img { width: 100%; height: calc(var(--m) * 3.4); object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .6)); transition: opacity .8s, filter .8s; }
 .oni img.flash { filter: brightness(0) invert(1); }
-.oni img.healing { filter: drop-shadow(0 0 16px #6dff8e) brightness(1.15); }
 .oni.defeated img { opacity: .3; filter: grayscale(.6) brightness(.6); }
 .oni-plate { margin-top: -4px; width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 13px; color: #ffb3b3; background: rgba(5, 5, 15, .85); border: 2px solid #ddd; border-radius: 6px; white-space: nowrap; }
 .oni-plate b { color: #fff; }
@@ -128,11 +121,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .member.now { transform: translateX(calc(var(--m) * -0.32)); }
 .oni { transition: transform .25s ease-out; }
 .oni.now { transform: translateX(10px); }
-/* 桃太郎に集まったボーナス「＋●」 */
+/* 桃太郎に溜まった倍率「×2」 */
 .m-bonus { position: absolute; right: 100%; top: 4%; margin-right: -6px; white-space: nowrap; transform-origin: 50% 50%; z-index: 3; font-size: 19px; font-weight: 900; color: #ffe14d; -webkit-text-stroke: 4px #3a2300; paint-order: stroke fill; text-shadow: 0 0 10px rgba(255, 190, 40, .95); animation: mb-glow 1s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes mb-glow { to { text-shadow: 0 0 18px #ffb300, 0 0 4px #fff; } }
 .member .spr { height: 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .55)); }
-.member.rest .spr { filter: grayscale(.8) brightness(.7); }
 
 
 /* 役名ウィンドウ（第1段）：フィールド上部中央の小さい青ウィンドウ */
@@ -150,10 +142,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fx > * { position: absolute; }
 .fx-dango { transform: translate(-50%, -50%); font-size: 15px; }
 .fx-ring { width: 120px; height: 120px; border: 5px solid #fff; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 14px rgba(255, 255, 255, .8), inset 0 0 14px rgba(255, 255, 255, .6); }
-.fx-ring.heal { border-color: #74ff95; box-shadow: 0 0 18px #4dff79, inset 0 0 18px #4dff79; }
 .fx-spark { width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 8px currentColor; }
-.fx-spark.heal { background: #8dffa8; width: 8px; height: 8px; box-shadow: 0 0 10px #4dff79; }
-.fx-glow { width: 220px; height: 260px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(110, 255, 150, .55), transparent 65%); }
 .fx-hero { image-rendering: pixelated; transform-origin: 50% 85%; z-index: 9; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .55)); }
 .fx-slash {
   width: 150px; height: 150px; border-radius: 50%; transform: translate(-50%, -50%);
@@ -164,7 +153,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-size: 46px; font-weight: 900; color: #fff; line-height: 1; white-space: nowrap; transform: translate(-50%, -50%);
   -webkit-text-stroke: 5px #000; paint-order: stroke fill; text-shadow: 0 3px 0 #000; z-index: 11;
 }
-.fx-pop.heal { color: #6dff8e; }
 
 /* 下部ウィンドウ2つ */
 .bottom { flex: 0 0 auto; display: grid; grid-template-columns: 0.5fr 1.5fr; gap: 6px; } /* 左（ボタンだけ）は狭く、ステータスを広く */
@@ -176,14 +164,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cmd-btn.main { padding: 14px 4px; font-size: 16px; background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; border-color: #fff3c4; box-shadow: 0 3px 0 #7a4500; }
 .cmd-btn:active { transform: translateY(2px); filter: brightness(1.15); }
 @keyframes blink { 50% { opacity: .35; } }
-.stat-row { display: grid; font-size: 12px; grid-template-columns: 61px 54px 50px 20px 32px 20px; align-items: center; column-gap: 3px; height: 33px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
-.st-name { font-size: 12px; white-space: nowrap; }
-.st-hp { font-size: 10px; color: #cfd5ff; white-space: nowrap; }
-.st-hp b { font-size: 13px; color: #fff; }
-.st-dice { display: inline-flex; gap: 1px; }
-.st-dice .die { width: 16px; height: 16px; }
-.st-sum { font-size: 16px; color: #fff; text-align: right; }
-.st-bonus { font-size: 13px; color: #8fe8ff; white-space: nowrap; }
+.stat-row { display: grid; font-size: 12px; grid-template-columns: 34px 62px 74px 28px 24px; align-items: center; justify-content: space-between; column-gap: 3px; height: 45px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
+.st-name { font-size: 15px; white-space: nowrap; }
+.st-hp { font-size: 11px; color: #cfd5ff; white-space: nowrap; }
+.st-hp b { font-size: 16px; color: #fff; }
+.st-dice { display: inline-flex; gap: 2px; }
+.st-dice .die { width: 23px; height: 23px; }
+.st-sum { font-size: 20px; color: #fff; text-align: right; }
+.st-sum.cut { color: #ff9a8f; } /* 奪われて減ったあとの合計 */
 /* チェーン：⇧ だけ。大きく金色に光らせて、ふくらんだり縮んだり */
 .st-chain { display: flex; justify-content: center; }
 .st-chain i { display: inline-flex; filter: drop-shadow(0 0 4px #ffb300) drop-shadow(0 0 8px rgba(255, 170, 0, .85)); animation: chain-pulse .9s ease-in-out infinite alternate; }
@@ -200,6 +188,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result.win .result-title { color: #ffe14d; } .result.lose .result-title { color: #ff9a9a; }
 .result-text { font-size: 16px; line-height: 1.6; margin: 0 0 10px; }
 
+.result-rank { margin: 0 0 10px; }
+.rk-head { font-size: 13px; color: #cfd5ff; }
+.rk-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-bottom: 1px dashed rgba(255, 255, 255, .2); font-size: 16px; }
+.rk-row img { height: 38px; image-rendering: pixelated; }
+.rk-row b { margin-left: auto; font-size: 20px; }
+.rk-row em { font-style: normal; font-size: 13px; padding: 1px 8px; border-radius: 10px; background: #ffd23f; color: #3a2300; text-shadow: none; }
+.rk-row.mvp { background: rgba(255, 210, 63, .18); }
+.rk-row.mvp img { height: 52px; }
+.rk-no { width: 2em; text-align: left; }
+.win-btn.next { background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; }
+.win-btn.next small { display: block; font-size: 12px; }
+
 /* 目の手入力 */
 .manual { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
 .manual-box { width: 100%; max-width: 400px; padding: 14px; }
@@ -213,13 +213,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .st-chain i, .m-bonus { animation: none; } }
 
-/* ===== 統合案（2026-12-22）：鬼が目を奪う・赤鬼の攻撃・倒れた仲間 ===== */
+/* ===== 鬼が目を奪う・反撃・倒れた家来 ===== */
 .oni.red .oni-plate { color: #ffb3b3; border-color: #ff8a80; }
 .oni.blue .oni-plate { color: #b3d4ff; }
 .st-dice .sd { position: relative; display: inline-flex; border-radius: 4px; }
-.st-dice .sd.stolen .die { opacity: .25; filter: grayscale(1); }
+.st-dice .sd.stolen .die { opacity: .5; filter: grayscale(1); }
+.st-dice .sd.stolen .die.one { opacity: .7; filter: none; } /* 赤きびだんごは奪われても赤が分かるように */
 .st-dice .sd.stolen::after { content: ''; position: absolute; inset: -1px; border: 2px solid #ff5a4f; border-radius: 4px; box-shadow: 0 0 6px #ff5a4f; }
-.st-dice .sd.stolen::before { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #ff5a4f; text-shadow: 0 0 2px #000; z-index: 1; }
+.st-dice .sd.stolen::before { content: ''; position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(to top right, transparent 45%, #ff2d20 45%, #ff2d20 55%, transparent 55%); z-index: 1; } /* 取り消し線（元の目は読めるように） */
 .fly-die { position: fixed; z-index: 60; width: 18px; height: 18px; pointer-events: none; filter: drop-shadow(0 0 6px #ff5a4f) drop-shadow(0 0 2px #fff); }
 .fly-die.blue { filter: drop-shadow(0 0 6px #4fa8ff) drop-shadow(0 0 2px #fff); }
 .fly-die .die { width: 100%; height: 100%; display: block; }
@@ -232,5 +233,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .st-hp b.low { color: #ffd23f; }
 .st-hp b.zero { color: #ff5a4f; }
 .fx-ring.hit { width: 70px; height: 70px; border-color: #ff5a4f; box-shadow: 0 0 14px #ff5a4f, inset 0 0 10px rgba(255, 120, 100, .7); }
-.fx-pop.note { font-size: 18px; color: #ffd23f; }
+.fx-pop.note { font-size: 20px; color: #ffd23f; }
 .talk-sub .red { color: #ff7a70; }

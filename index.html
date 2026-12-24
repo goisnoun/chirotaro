@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -27,15 +27,10 @@
     <p class="title-note">お椀とサイコロ3こを よういしてね</p>
   </div>
 
-  <!-- 戦い決定ルーレット（どちらも一行は攻撃。赤鬼＝奪って攻撃／青鬼＝奪って回復） -->
-  <div id="roulette" class="roulette" hidden>
-    <div class="rl-head win">どっちの おにと たたかう？</div>
-    <div class="rl-cards">
-      <div id="rl-red" class="rl-card red"><img src="assets/oni/oni-red-flipped.png" alt=""><b>あかおに</b><small>目を うばって こうげき</small></div>
-      <div id="rl-blue" class="rl-card blue"><img src="assets/oni/oni-blue-flipped.png" alt=""><b>あおおに</b><small>目を うばって かいふく</small></div>
-    </div>
-    <div id="rl-msg" class="rl-msg win" hidden></div>
-    <div id="rl-actions" class="rl-actions"></div>
+  <!-- 鬼の階級えらび（中身は app.js の openRank が battle.js の ONI から作る） -->
+  <div id="rank" class="rank" hidden>
+    <div class="rank-head win">どの おにに いどむ？</div>
+    <div id="rank-cards" class="rank-cards"></div>
   </div>
 </section>
 
@@ -59,11 +54,10 @@
   </div>
 
   <div id="field" class="field">
-    <div class="ground" aria-hidden="true"></div>
     <div id="round-tag" class="round-tag">ターン 1</div>
     <div id="oni" class="oni">
-      <img id="oni-img" src="assets/oni/oni-blue-flipped.png" alt="あおおに">
-      <div class="oni-plate"><span><span id="oni-name">あおおに</span> HP <b id="oni-hp">160</b>/<span id="oni-max">160</span></span><div class="hpbar"><div id="oni-hpfill" class="hpfill"></div></div></div>
+      <img id="oni-img" src="assets/oni/oni-red-flipped.png" alt="あかおに">
+      <div class="oni-plate"><span><span id="oni-name">あかおに</span> HP <b id="oni-hp">220</b>/<span id="oni-max">220</span></span><div class="hpbar"><div id="oni-hpfill" class="hpfill"></div></div></div>
     </div>
     <div id="party" class="party"></div>
     <div id="fx" class="fx" aria-hidden="true"></div>
@@ -82,8 +76,10 @@
     <div class="result-box win">
       <div id="result-title" class="result-title"></div>
       <p id="result-text" class="result-text"></p>
+      <div id="result-rank" class="result-rank"></div>
       <div class="result-btns">
-        <button id="btn-again" class="win-btn">▶ もういちど（ルーレットから）</button>
+        <button id="btn-next" class="win-btn next" hidden></button>
+        <button id="btn-again" class="win-btn">▶ もういちど</button>
         <button id="btn-title" class="win-btn">▶ タイトルへ</button>
       </div>
     </div>
@@ -102,7 +98,7 @@
 <pre id="test-out" hidden></pre>
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
-<script src="battle.js?v=4"></script>
-<script src="app.js?v=6"></script>
+<script src="battle.js?v=5"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

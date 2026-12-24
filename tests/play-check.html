@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- 確認用：index.html?manual を本物のボタンで決着まで遊ぶ（階級えらび → 振ったらタップ → 目を入力 → こうげき → いっせいこうげき …）。
+     使い方：tests/play-check.html?oni=red&rolls=234,614,625,…  rolls を省くと乱数、足りなくなったら乱数で続ける。&keep で結果画面のまま。
+     画面の数字と battle.js の状態が毎ターン合っているかも調べ、結果を下の <pre> に出す -->
+<meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
+<script>
+  const P = new URLSearchParams(location.search), oni = P.get('oni') || 'red';
+  const f = document.getElementById('f'), out = document.getElementById('out'), rec = [], bad = [];
+  const list = (P.get('rolls') || '').split(',').filter(Boolean).map(x => x.split('').map(Number));
+  f.src = '../index.html?manual&fast';
+  const d = () => f.contentDocument, q = s => d().querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(20); } throw new Error('timeout ' + fn); };
+  const btn = label => [...d().querySelectorAll('#cmd-list button')].find(b => b.textContent.includes(label));
+  const check = (a, b, what) => { if (String(a) !== String(b)) bad.push(`${what}: 画面${a} 計算${b}`); };
+  f.onload = async () => {
+    try {
+      q('#btn-start').click();
+      rec.push([...d().querySelectorAll('.rank-card')].map(c => c.innerText.replace(/\s+/g, ' ').trim()));
+      q(`.rank-card[data-oni="${oni}"]`).click();
+      const S = f.contentWindow.__chiro.state;
+      for (;;) {
+        await until(() => btn('振ったら') || btn('いっせい') || S.over);
+        if (S.over) break;
+        check(q('#oni-hp').textContent, S.oniHp, '鬼HP');
+        for (const r of d().querySelectorAll('.stat-row')) check(r.querySelector('.st-hp b').textContent, S.hp[r.dataset.id], r.dataset.id + 'HP');
+        if (btn('いっせい')) {
+          for (const r of d().querySelectorAll('.stat-row')) {
+            const x = S.rolled[r.dataset.id];
+            check(r.querySelector('.st-sum').textContent, x ? x.left : '', r.dataset.id + '残り');
+            check(r.querySelectorAll('.stolen').length, x ? 1 : 0, r.dataset.id + '奪われた印');
+          }
+          check(q('#m-bonus').hidden ? 1 : q('#m-bonus').textContent.slice(1), S.chain + 1, '倍率');
+          btn('いっせい').click(); await until(() => !btn('いっせい')); continue;
+        }
+        const who = S.round + (q('#party .member.now') || { dataset: {} }).dataset.id;
+        btn('振ったら').click();
+        (await until(() => btn('目を入力'))).click();
+        const r = list.shift() || [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6));
+        r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click());
+        q('#manual-ok').click();
+        (await until(() => btn('こうげき') && btn('再読み取り') && btn('こうげき'))).click();
+        rec.push(who + ':' + r.join(''));
+        await until(() => !btn('再読み取り'));
+      }
+      await until(() => !q('#result').hidden);
+      rec.push({ winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, text: q('#result').innerText.replace(/\s+/g, ' '), next: !q('#btn-next').hidden });
+      if (!q('#btn-next').hidden && !P.has('keep')) { q('#btn-next').click(); rec.push('つぎ→' + f.contentWindow.__chiro.state.oniKind); }
+    } catch (e) { rec.push({ error: String(e) }); }
+    out.textContent = JSON.stringify({ bad, rec });
+    document.title = 'DONE';
+    new Image().src = '/__report?' + encodeURIComponent(out.textContent);
+  };
+</script>

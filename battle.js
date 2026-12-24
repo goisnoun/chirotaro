@@ -1,224 +1,168 @@
 /*
  * battle.js — チロ太郎のバトル進行（画面・カメラに関係しない計算だけ）
  *
- * 統合案v3（2026-12-23。青鬼戦・赤鬼戦で共通の「共闘バトル」。サイコロは一行の1セットだけ）：
- *   ・一行は両方の戦いで「攻撃だけ」。1周＝犬→雉→猿→桃太郎→鬼（画面の縦並びの下から上）。
- *   ・鬼は自分ではサイコロを振らない。鬼の番に、その周に実際に振った仲間の目（最大12個）から一番強い役になる3つを奪い、
- *       青鬼：その値だけ回復（上限は初期HP）／赤鬼：その値で一行を攻撃（犬→雉→猿→桃太郎の順に削るカスケード）
- *     奪ってピンゾロ → 鬼の即勝ち／シゴロ → 30 ＋ 一番HPの少ない仲間が次の周1回休み／ヒフミ → 6 ＋ 鬼が次の自分の番を1回休み。
- *     一行の誰かがその周にシゴロを出していたら、鬼の番は丸ごと飛ぶ（何回出ても1回）。
- *   ・勝敗：鬼のHPが0、または一行がピンゾロ → 一行の勝ち／一行4人全員HP0、または鬼がピンゾロを奪う → 一行の負け。ターン数の勝敗はない。
- *   ・HP0で倒れた仲間は起き上がらない。倒れている間は番が来ても振れない（飛ばす）。
- *   ・チェーン：自分の出目の合計が、その周で直前に実際に振った仲間の合計を超えたら +1（役は関係ない。犬が起点）。
- *     桃太郎の攻撃回数＝1＋チェーン数（最大4回）。桃太郎は振り直さない：1回目は役の値、2回目以降は出目の合計そのまま。攻撃したらチェーンは0に。
- *   ・休み（ヒフミ・シゴロ系）は重ならない（1人1回まで）。
+ * 溜め→奪う→一斉攻撃→反撃モデル（2026-12-24）。1ラウンド：
+ *   1. 家来3人（犬→雉→猿）が順番にサイコロ3個を振って溜める。桃太郎は振らない。
+ *   2. 全員が振り終わったら、鬼が一人につき1つずつ目を奪う（1があれば1、なければ一番大きい目）。奪われた目は合計から引く。
+ *      3人全員から1（赤きびだんご）を奪えたら、その時点で一行の負け。
+ *   3. 桃太郎の号令で一斉攻撃。ダメージ＝残った合計の総和（溜め）×チェーン倍率。
+ *   4. 鬼が生き残っていたら、奪った目で作った役の値で反撃。犬→雉→猿の順に削る（カスケード）。
+ *   ・チェーン：元の合計（奪われる前）が、行動順で直前に振った人より大きければ1つつながる（最大2つ）。
+ *   ・HP0の家来は倒れたまま。振れない・溜めに入らない・目も奪われない（＝3人そろわないので赤きびだんごの即負けも起きない）。
  */
 (function (root) {
   'use strict';
 
-  /* ===== 数値（仮置き。試遊の体感で調整する。ここを変えるだけで反映される） ===== */
-  const ONI_HP_BY_LEVEL = {    // 鬼のHP（色ごと・難易度ごと）
-    blue: { easy: 50, normal: 70, hard: 110 },
-    red: { easy: 90, normal: 130, hard: 160 }
+  /* ===== 数値（ここを変えるだけで反映される） ===== */
+  const ONI = {                // 鬼の階級。行動は同じで、HP と画面に出す討伐確率だけ違う
+    red: { id: 'oni', name: 'あかおに', hp: 220, rate: 30 },
+    blue: { id: 'oni', name: 'あおおに', hp: 250, rate: 10 }
   };
-  const LEVEL = 'normal';      // いまの難易度（難易度選択の画面はまだ無いので中級で固定）
-  const PARTY_HP = 30;         // 一行の各HP
-  const CHAIN_MAX = 3;         // チェーンの上限（桃太郎の攻撃は最大 1＋3＝4回）
-  const YAKU_NUM = {           // 役の値の計算に使う数
+  const PARTY_HP = 30;         // 家来の各HP
+  const CHAIN_MULT = [1, 2, 3]; // チェーン 0・1・2 の倍率
+  const PARTY_PINZORO_WINS = true; // 【仮置き】家来が自分の3つで 1・1・1 を出したら一行の即勝ち。false にすると普通の溜めとして続く
+  const RED_DANGO = 1;         // 赤きびだんごの目
+  const YAKU_NUM = {           // 役の値（鬼の反撃用）
     ZOROME_MULT: 3,            // ゾロ目：合計×3
     SHIGORO: 30,               // シゴロ：30
     ME_MULT: 2,                // 目あり：（ペアの目＋残りの目）×2
-    NONE_MULT: 1,              // 役なし：合計×1
     HIFUMI: 6                  // ヒフミ：6
   };
 
-  const PARTY = [ // 画面の縦並び（上から）。行動順は ORDER、赤鬼のダメージは下から（CASCADE）
-    { id: 'momotaro', name: 'ももたろう', sprite: 'momotaro' },
+  const HERO = { id: 'momotaro', name: 'ももたろう', sprite: 'momotaro' }; // 号令だけ。振らない・HPなし
+  const PARTY = [ // 画面の縦並び（上から。桃太郎はこの上）
     { id: 'saru', name: 'さる', sprite: 'saru' },
     { id: 'kiji', name: 'きじ', sprite: 'kiji' },
     { id: 'inu', name: 'いぬ', sprite: 'inu' }
   ];
-  const ORDER = ['inu', 'kiji', 'saru', 'momotaro', 'oni']; // 行動順＝縦並びの下から上 → 鬼
-  const CASCADE = ['inu', 'kiji', 'saru', 'momotaro'];      // 赤鬼の攻撃を受ける順（下から）。HPが同じときの「一番HPの少ない仲間」もこの順で先の人
-  const ONI = { blue: { id: 'oni', name: 'あおおに' }, red: { id: 'oni', name: 'あかおに' } };
-  const nameOf = (id, kind) => id === 'oni' ? ONI[kind || 'blue'].name : (PARTY.find(p => p.id === id) || {}).name || id;
+  const ORDER = ['inu', 'kiji', 'saru']; // 振る順＝反撃を受ける順（縦並びの下から上）
+  const kindOf = k => ONI[k] ? k : 'red';
+  const nameOf = (id, kind) => id === 'oni' ? ONI[kindOf(kind)].name : ([HERO].concat(PARTY).find(p => p.id === id) || {}).name || id;
   const SPECIAL = ['pinzoro', 'zorome', 'shigoro']; // 役名ウィンドウを長く出す役
-  const oniHpOf = (kind, level) => ONI_HP_BY_LEVEL[kind === 'red' ? 'red' : 'blue'][level || LEVEL];
+  const sumOf = d => d.reduce((a, b) => a + b, 0);
 
-  // 役と値。{ yaku, sum, value（ピンゾロは null）, instant }
+  // 奪った目の役と値。{ yaku, sum, value }
+  // 倒れた家来がいて3つに満たないときは役を作れないので「役なし」（値は合計）
   function calc(dice) {
-    const y = root.DiceRules.yaku(dice), sum = dice.reduce((a, b) => a + b, 0), N = YAKU_NUM;
-    let value = null;
+    const sum = sumOf(dice), N = YAKU_NUM;
+    if (dice.length < 3) return { yaku: { id: 'none', name: '役なし' }, sum, value: sum };
+    const y = root.DiceRules.yaku(dice);
+    let value = sum;
     if (y.id === 'zorome') value = sum * N.ZOROME_MULT;
     else if (y.id === 'shigoro') value = N.SHIGORO;
     else if (y.id === 'me') value = (y.pair + y.me) * N.ME_MULT;
     else if (y.id === 'hifumi') value = N.HIFUMI;
-    else if (y.id === 'none') value = sum * N.NONE_MULT;
-    return { yaku: y, sum, value, instant: y.id === 'pinzoro' };
+    return { yaku: y, sum, value };
   }
-  // 奪うときの強さ（大きいほど強い）：ピンゾロ ＞ ゾロ目（目が大きい順）＞ シゴロ ＞ 目あり（値が大きい順）＞ 役なし（合計が大きい順）＞ ヒフミ
-  const RANK = { pinzoro: 5, zorome: 4, shigoro: 3, me: 2, none: 1, hifumi: 0 };
-  const strength = r => RANK[r.yaku.id] * 1000 + (r.yaku.id === 'zorome' ? r.yaku.face : r.value || 0);
-
-  // その周に出た目（{ who: [3つ] }）から一番強い3つを選ぶ。{ picks: [{ who, i, v }], dice, calc } か null（3個に満たない）
-  function bestSteal(rolled) {
-    const pool = [];
-    for (const who of CASCADE) for (const [i, v] of (rolled[who] || []).entries()) pool.push({ who, i, v });
-    if (pool.length < 3) return null;
-    let best = null;
-    for (let a = 0; a < pool.length; a++) for (let b = a + 1; b < pool.length; b++) for (let c = b + 1; c < pool.length; c++) {
-      const picks = [pool[a], pool[b], pool[c]], r = calc(picks.map(p => p.v)), st = strength(r);
-      if (!best || st > best.st) best = { st, picks, r }; // 同じ強さなら先に見つけた方（下の仲間の目）
-    }
-    return { picks: best.picks, dice: best.picks.map(p => p.v), calc: best.r };
+  // 鬼がその人から奪う目の番号：1があれば1、なければ一番大きい目（同じ目なら先の方）
+  function stealIndex(dice) {
+    const one = dice.indexOf(RED_DANGO);
+    return one >= 0 ? one : dice.indexOf(Math.max(...dice));
   }
 
   function create(opts) {
-    const o = Object.assign({ oni: 'blue', level: LEVEL }, opts);
-    const kind = o.oni === 'red' ? 'red' : 'blue', hp = o.oniHp || oniHpOf(kind, o.level);
+    const o = opts || {}, kind = kindOf(o.oni), hp = o.oniHp || ONI[kind].hp;
     const s = {
-      oniKind: kind, level: o.level,
-      oniMax: hp, oniHp: hp,
-      hp: {}, hpMax: PARTY_HP,     // 一行のHP（青鬼戦では減らない）
-      round: 1, idx: 0,            // いまの周・ORDER の何番目か
-      chain: 0, prevSum: null,     // チェーン（この周）と、直前に振った仲間の出目の合計
-      done: [],                    // この周で攻撃を終えた仲間
-      rolled: {},                  // この周に実際に振った仲間の目（鬼が奪う元）
-      restNow: {}, restNext: {},   // この周に休む／次の周に休む { who: 'hifumi' | 'oni-shigoro' }（1人1回まで）
-      oniBlocked: false,           // 一行のシゴロ：この周の鬼の番なし
-      over: false, winner: null, why: null,
-      log: []
+      oniKind: kind, oniMax: hp, oniHp: hp,
+      hp: {}, best: {},          // 家来のHP／ベスト溜め（奪われずに残った合計の1ラウンド最大値）
+      round: 1, phase: 'roll',   // roll（家来が振る）→ steal → attack → counter
+      idx: 0,                    // roll のとき ORDER の何番目か
+      rolled: {},                // この周の目 { who: { dice, sum, stolen（奪われた目の番号）, left（残った合計） } }
+      chain: 0, prevSum: null,
+      over: false, winner: null, why: null, log: []
     };
-    for (const p of PARTY) s.hp[p.id] = PARTY_HP;
+    for (const p of PARTY) { s.hp[p.id] = PARTY_HP; s.best[p.id] = 0; }
     return s;
   }
-  const isDown = (s, who) => who !== 'oni' && s.hp[who] <= 0;
-  const addRest = (s, who, why) => { if (s.restNext[who]) return false; s.restNext[who] = why; return true; }; // 休みは重ねない
+  const isDown = (s, who) => s.hp[who] <= 0;
+  const alive = s => ORDER.filter(w => !isDown(s, w));
+  const multOf = s => CHAIN_MULT[Math.min(s.chain, CHAIN_MULT.length - 1)];
 
-  // いまの番。{ who, kind: 'attack' | 'steal' }。決着していれば null
+  // いまの番。{ who, kind: 'roll' | 'steal' | 'attack' | 'counter' }。決着していれば null
   function current(s) {
     if (s.over) return null;
-    const who = ORDER[s.idx];
-    return { who, kind: who === 'oni' ? 'steal' : 'attack' };
+    if (s.phase === 'roll') return { who: ORDER[s.idx], kind: 'roll' };
+    return { who: s.phase === 'attack' ? HERO.id : 'oni', kind: s.phase };
   }
-
-  // いまの番が休みか（理由つき）。休みでなければ null
-  function restReason(s) {
-    const c = current(s);
-    if (!c) return null;
-    if (c.who === 'oni') {
-      if (s.oniBlocked) return 'shigoro';
-      if (s.restNow.oni) return s.restNow.oni;
-      if (!bestSteal(s.rolled)) return 'nodice';
-      return null;
-    }
-    if (isDown(s, c.who)) return 'down';
-    return s.restNow[c.who] || null;
+  function need(s, kind) {
+    if (s.over) throw new Error('もう決着しています');
+    if (s.phase !== kind) throw new Error(`いまは ${s.phase}（${kind} ではない）`);
   }
-
-  // 休みの番を飛ばす。飛ばした番の一覧 [{ who, why, round }] を返す（why: down / hifumi / oni-shigoro / shigoro / nodice）
-  function skipRests(s) {
-    const out = [];
-    for (let guard = 0; guard < 20 && !s.over; guard++) {
-      const why = restReason(s);
-      if (!why) break;
-      const c = current(s);
-      out.push({ who: c.who, why, round: s.round });
-      s.log.push({ type: 'skip', who: c.who, why, round: s.round });
-      advance(s);
-    }
-    return out;
-  }
-
-  function advance(s) {
-    if (s.over) return;
-    s.idx++;
-    if (s.idx >= ORDER.length) { // 周の終わり（ターン数の上限はない）
-      s.round++; s.idx = 0;
-      s.chain = 0; s.prevSum = null; s.done = []; s.rolled = {};
-      s.restNow = s.restNext; s.restNext = {};
-      s.oniBlocked = false;
-    }
+  function seek(s) { // 倒れた家来を飛ばす。全員終わったら奪う番へ
+    while (s.idx < ORDER.length && isDown(s, ORDER[s.idx])) s.idx++;
+    if (s.idx >= ORDER.length) s.phase = 'steal';
   }
   function end(s, winner, why) { s.over = true; s.winner = winner; s.why = why; }
-  const finishEv = (s, ev) => { ev.over = s.over; ev.winner = s.winner; ev.why = s.why; return ev; };
+  const done = (s, ev) => { ev.over = s.over; ev.winner = s.winner; ev.why = s.why; s.log.push(ev); return ev; };
 
-  // 仲間の番：出目を当てはめる。返り値は演出に使う出来事。
-  // hits：鬼に当てた攻撃の一覧（桃太郎は 1＋チェーン数 回。1回目は役の値、2回目以降は合計）
-  function apply(s, dice) {
-    const c = current(s);
-    if (!c) throw new Error('もう決着しています');
-    if (c.kind === 'steal') throw new Error('鬼の番は steal を使う');
-    if (restReason(s)) throw new Error('この番は休みです（先に skipRests）');
-    const r = calc(dice), yid = r.yaku.id;
-    const ev = { who: c.who, kind: 'attack', round: s.round, dice: dice.slice(), sum: r.sum, yaku: r.yaku, yakuId: yid, special: SPECIAL.includes(yid),
-      value: r.value, instant: r.instant, chainUp: false, chain: s.chain, combo: 1, hits: [], rest: null, oniBlocked: false };
-    s.rolled[c.who] = dice.slice();
-    if (s.prevSum != null && r.sum > s.prevSum && s.chain < CHAIN_MAX) { s.chain++; ev.chainUp = true; } // 合計だけで比べる
-    s.prevSum = r.sum;
-    ev.chain = s.chain;
-    if (!s.done.includes(c.who)) s.done.push(c.who);
-    if (yid === 'shigoro') { s.oniBlocked = true; ev.oniBlocked = true; }
-    if (yid === 'hifumi' && addRest(s, c.who, 'hifumi')) ev.rest = 'self';
-    ev.from = s.oniHp;
-    if (r.instant) { // ピンゾロ：その場で一行の勝ち
-      ev.hits.push({ n: 1, dmg: s.oniHp, from: s.oniHp, to: 0 });
-      s.oniHp = 0; ev.to = 0; ev.dealt = ev.from;
-      s.log.push(ev); end(s, 'party', 'pinzoro'); return finishEv(s, ev);
-    }
-    ev.combo = c.who === 'momotaro' ? 1 + s.chain : 1;
-    for (let n = 1; n <= ev.combo && s.oniHp > 0; n++) {
-      const dmg = n === 1 ? r.value : r.sum, from = s.oniHp;
-      s.oniHp = Math.max(0, s.oniHp - dmg);
-      ev.hits.push({ n, dmg, from, to: s.oniHp });
-    }
-    if (c.who === 'momotaro') s.chain = 0; // 攻撃が終わったらチェーンはリセット
-    ev.to = s.oniHp; ev.dealt = ev.from - s.oniHp;
-    s.log.push(ev);
-    if (s.oniHp <= 0) { end(s, 'party', 'ko'); return finishEv(s, ev); }
-    advance(s);
-    return finishEv(s, ev);
+  // 1. 家来が振って溜める
+  function roll(s, dice) {
+    need(s, 'roll');
+    const who = ORDER[s.idx], sum = sumOf(dice);
+    const chainUp = s.prevSum != null && sum > s.prevSum;
+    if (chainUp) s.chain++;
+    s.prevSum = sum;
+    s.rolled[who] = { dice: dice.slice(), sum, stolen: null, left: sum };
+    const pinzoro = dice.every(v => v === 1);
+    const ev = { kind: 'roll', who, round: s.round, dice: dice.slice(), sum, chainUp, chain: s.chain, mult: multOf(s), instant: pinzoro && PARTY_PINZORO_WINS };
+    if (ev.instant) { s.oniHp = 0; end(s, 'party', 'pinzoro'); return done(s, ev); }
+    s.idx++; seek(s);
+    return done(s, ev);
   }
 
-  // 一番HPの少ない（倒れていない）仲間。同じなら下の仲間
-  function weakest(s) {
-    let best = null;
-    for (const who of CASCADE) if (s.hp[who] > 0 && (best == null || s.hp[who] < s.hp[best])) best = who;
-    return best;
-  }
-
-  // 鬼の番：一行の目から一番強い3つを奪って、青鬼は回復／赤鬼は攻撃
+  // 2. 鬼が一人1つずつ奪う
   function steal(s) {
-    const c = current(s);
-    if (!c || c.kind !== 'steal') throw new Error('鬼の番ではありません');
-    if (restReason(s)) throw new Error('この番は休みです（先に skipRests）');
-    const st = bestSteal(s.rolled), r = st.calc, yid = r.yaku.id;
-    const ev = { who: 'oni', kind: 'steal', oniKind: s.oniKind, round: s.round, picks: st.picks, dice: st.dice, yaku: r.yaku, yakuId: yid,
-      special: SPECIAL.includes(yid), value: r.value, instant: r.instant, rest: null, restWho: null,
-      action: s.oniKind === 'blue' ? 'heal' : 'attack', hits: [], from: s.oniHp, to: s.oniHp, amount: 0, dealt: 0 };
-    if (r.instant) { s.log.push(ev); end(s, 'oni', 'pinzoro'); return finishEv(s, ev); } // 鬼がピンゾロを奪う → 鬼の即勝ち
-    if (ev.action === 'heal') {
-      s.oniHp = Math.min(s.oniMax, s.oniHp + r.value);
-      ev.to = s.oniHp; ev.amount = s.oniHp - ev.from;
-    } else {
-      let left = r.value;
-      for (const who of CASCADE) {
-        if (left <= 0) break;
-        if (s.hp[who] <= 0) continue; // 倒れている仲間は飛ばす
-        const from = s.hp[who], dealt = Math.min(from, left);
-        s.hp[who] = from - dealt; left -= dealt;
-        ev.hits.push({ who, from, to: s.hp[who], dealt, down: s.hp[who] <= 0 });
-      }
-      ev.dealt = ev.hits.reduce((a, h) => a + h.dealt, 0);
-    }
-    if (yid === 'shigoro') { const w = weakest(s); if (w && addRest(s, w, 'oni-shigoro')) { ev.rest = 'weakest'; ev.restWho = w; } }
-    if (yid === 'hifumi' && addRest(s, 'oni', 'hifumi')) ev.rest = 'self';
-    s.log.push(ev);
-    if (CASCADE.every(w => s.hp[w] <= 0)) { end(s, 'oni', 'wipe'); return finishEv(s, ev); }
-    advance(s);
-    return finishEv(s, ev);
+    need(s, 'steal');
+    const picks = ORDER.filter(w => s.rolled[w]).map(who => {
+      const r = s.rolled[who], i = stealIndex(r.dice);
+      r.stolen = i; r.left = r.sum - r.dice[i];
+      return { who, i, v: r.dice[i] };
+    });
+    const redDango = picks.length === ORDER.length && picks.every(p => p.v === RED_DANGO);
+    const ev = { kind: 'steal', who: 'oni', round: s.round, picks, dice: picks.map(p => p.v), redDango };
+    if (redDango) { end(s, 'oni', 'reddango'); return done(s, ev); } // 一斉攻撃に進まないので、ベスト溜めにも入らない
+    s.phase = 'attack';
+    return done(s, ev);
   }
 
-  root.ChiroBattle = { ONI_HP_BY_LEVEL, LEVEL, PARTY_HP, CHAIN_MAX, YAKU_NUM, PARTY, ORDER, CASCADE, ONI, SPECIAL,
-    nameOf, oniHpOf, calc, bestSteal, create, current, restReason, skipRests, apply, steal, isDown, weakest };
+  // 3. 桃太郎の号令で一斉攻撃
+  function attack(s) {
+    need(s, 'attack');
+    const parts = ORDER.filter(w => s.rolled[w]).map(who => ({ who, left: s.rolled[who].left }));
+    for (const p of parts) s.best[p.who] = Math.max(s.best[p.who], p.left);
+    const charge = parts.reduce((a, p) => a + p.left, 0), mult = multOf(s), dmg = charge * mult, from = s.oniHp;
+    s.oniHp = Math.max(0, from - dmg);
+    const ev = { kind: 'attack', who: HERO.id, round: s.round, parts, charge, chain: s.chain, mult, dmg, from, to: s.oniHp };
+    if (s.oniHp <= 0) end(s, 'party', 'ko'); else s.phase = 'counter';
+    return done(s, ev);
+  }
+
+  // 4. 鬼の反撃（奪った目の役の値を、犬→雉→猿の順に）
+  function counter(s) {
+    need(s, 'counter');
+    const dice = ORDER.filter(w => s.rolled[w]).map(w => s.rolled[w].dice[s.rolled[w].stolen]), r = calc(dice);
+    const ev = { kind: 'counter', who: 'oni', round: s.round, dice, yaku: r.yaku, yakuId: r.yaku.id, special: SPECIAL.includes(r.yaku.id), value: r.value, hits: [] };
+    let rest = r.value;
+    for (const who of ORDER) {
+      if (rest <= 0) break;
+      if (isDown(s, who)) continue;
+      const from = s.hp[who], dealt = Math.min(from, rest);
+      s.hp[who] = from - dealt; rest -= dealt;
+      ev.hits.push({ who, from, to: s.hp[who], dealt, down: s.hp[who] <= 0 });
+    }
+    if (!alive(s).length) { end(s, 'oni', 'wipe'); return done(s, ev); }
+    s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = {}; s.chain = 0; s.prevSum = null;
+    seek(s);
+    return done(s, ev);
+  }
+
+  // ベスト溜めの大きい順（1位がMVP）。同じ数なら同じ順位
+  function ranking(s) {
+    const list = ORDER.map(who => ({ who, best: s.best[who] })).sort((a, b) => b.best - a.best);
+    for (const x of list) x.rank = 1 + list.filter(y => y.best > x.best).length;
+    return list;
+  }
+
+  root.ChiroBattle = { ONI, PARTY_HP, CHAIN_MULT, PARTY_PINZORO_WINS, RED_DANGO, YAKU_NUM, HERO, PARTY, ORDER, SPECIAL,
+    nameOf, kindOf, sumOf, calc, stealIndex, create, current, isDown, alive, multOf, roll, steal, attack, counter, ranking };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
