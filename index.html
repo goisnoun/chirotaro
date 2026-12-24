@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
     <div id="round-tag" class="round-tag">ターン 1</div>
     <div id="oni" class="oni">
       <img id="oni-img" src="assets/oni/oni-red-flipped.png" alt="あかおに">
-      <div class="oni-plate"><span><span id="oni-name">あかおに</span> HP <b id="oni-hp">220</b>/<span id="oni-max">220</span></span><div class="hpbar"><div id="oni-hpfill" class="hpfill"></div></div></div>
+      <div class="oni-plate"><span><span id="oni-name">あかおに</span> HP <b id="oni-hp">310</b>/<span id="oni-max">310</span></span><div class="hpbar"><div id="oni-hpfill" class="hpfill"></div></div></div>
     </div>
     <div id="party" class="party"></div>
     <div id="fx" class="fx" aria-hidden="true"></div>
@@ -68,7 +68,10 @@
     <div id="cmd" class="win cmd">
       <div id="cmd-list" class="cmd-list"></div>
     </div>
-    <div id="stat" class="win stat"></div>
+    <div id="stat" class="win stat">
+      <div class="party-hp"><span>いっこう HP <b id="party-hp">100</b>/<span id="party-max">100</span></span><div class="hpbar"><div id="party-hpfill" class="hpfill ours"></div></div></div>
+      <div id="stat-rows"></div>
+    </div>
   </div>
 
   <!-- 結果 -->
@@ -98,7 +101,7 @@
 <pre id="test-out" hidden></pre>
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
-<script src="battle.js?v=5"></script>
-<script src="app.js?v=7"></script>
+<script src="battle.js?v=6"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -22,12 +22,13 @@
         await until(() => btn('振ったら') || btn('いっせい') || S.over);
         if (S.over) break;
         check(q('#oni-hp').textContent, S.oniHp, '鬼HP');
-        for (const r of d().querySelectorAll('.stat-row')) check(r.querySelector('.st-hp b').textContent, S.hp[r.dataset.id], r.dataset.id + 'HP');
+        check(q('#party-hp').textContent, S.hp, '共有HP');
+        check(d().querySelectorAll('.stat-row').length, 3, '家来の行');
         if (btn('いっせい')) {
           for (const r of d().querySelectorAll('.stat-row')) {
             const x = S.rolled[r.dataset.id];
-            check(r.querySelector('.st-sum').textContent, x ? x.left : '', r.dataset.id + '残り');
-            check(r.querySelectorAll('.stolen').length, x ? 1 : 0, r.dataset.id + '奪われた印');
+            check(r.querySelector('.st-sum').textContent, x.left, r.dataset.id + '残り');
+            check(r.querySelectorAll('.stolen').length, 1, r.dataset.id + '奪われた印');
           }
           check(q('#m-bonus').hidden ? 1 : q('#m-bonus').textContent.slice(1), S.chain + 1, '倍率');
           btn('いっせい').click(); await until(() => !btn('いっせい')); continue;

@@ -113,6 +113,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .oni-plate b { color: #fff; }
 .hpbar { flex: 1; height: 9px; border: 1px solid #ccc; background: #222; border-radius: 2px; overflow: hidden; }
 .hpfill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff6b6b, #d92b2b); transition: width .6s ease-out; }
+.hpfill.ours { background: linear-gradient(180deg, #7dff9a, #22a84a); }
 .hpfill.low { background: linear-gradient(180deg, #ffd04d, #e08a00); }
 
 .party { position: absolute; right: 6px; top: 3%; bottom: 2%; display: flex; flex-direction: column; justify-content: space-around; align-items: center; z-index: 2; }
@@ -125,7 +126,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .m-bonus { position: absolute; right: 100%; top: 4%; margin-right: -6px; white-space: nowrap; transform-origin: 50% 50%; z-index: 3; font-size: 19px; font-weight: 900; color: #ffe14d; -webkit-text-stroke: 4px #3a2300; paint-order: stroke fill; text-shadow: 0 0 10px rgba(255, 190, 40, .95); animation: mb-glow 1s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes mb-glow { to { text-shadow: 0 0 18px #ffb300, 0 0 4px #fff; } }
 .member .spr { height: 100%; image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .55)); }
-
 
 /* 役名ウィンドウ（第1段）：フィールド上部中央の小さい青ウィンドウ */
 .yaku-win {
@@ -164,12 +164,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cmd-btn.main { padding: 14px 4px; font-size: 16px; background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; border-color: #fff3c4; box-shadow: 0 3px 0 #7a4500; }
 .cmd-btn:active { transform: translateY(2px); filter: brightness(1.15); }
 @keyframes blink { 50% { opacity: .35; } }
-.stat-row { display: grid; font-size: 12px; grid-template-columns: 34px 62px 74px 28px 24px; align-items: center; justify-content: space-between; column-gap: 3px; height: 45px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
+.stat-row { display: grid; font-size: 12px; grid-template-columns: 44px 90px 36px 28px; align-items: center; justify-content: space-between; column-gap: 3px; height: 36px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
 .st-name { font-size: 15px; white-space: nowrap; }
-.st-hp { font-size: 11px; color: #cfd5ff; white-space: nowrap; }
-.st-hp b { font-size: 16px; color: #fff; }
+.party-hp { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 13px; color: #cfd5ff; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, .35); }
+.party-hp b { font-size: 19px; color: #fff; }
 .st-dice { display: inline-flex; gap: 2px; }
-.st-dice .die { width: 23px; height: 23px; }
+.st-dice .die { width: 26px; height: 26px; }
 .st-sum { font-size: 20px; color: #fff; text-align: right; }
 .st-sum.cut { color: #ff9a8f; } /* 奪われて減ったあとの合計 */
 /* チェーン：⇧ だけ。大きく金色に光らせて、ふくらんだり縮んだり */
@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .st-chain i, .m-bonus { animation: none; } }
 
-/* ===== 鬼が目を奪う・反撃・倒れた家来 ===== */
+/* ===== 鬼が目を奪う・反撃 ===== */
 .oni.red .oni-plate { color: #ffb3b3; border-color: #ff8a80; }
 .oni.blue .oni-plate { color: #b3d4ff; }
 .st-dice .sd { position: relative; display: inline-flex; border-radius: 4px; }
@@ -228,10 +228,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .talk-dice .die { width: 17px; height: 17px; }
 .member .spr { transition: transform .4s ease-out, filter .4s; }
 .member .spr.flash { filter: brightness(0) invert(1); }
-.member.down .spr { filter: grayscale(1) brightness(.55); transform: rotate(-90deg) scale(.8) translateX(-18%); }
-.stat-row.down { opacity: .5; }
-.st-hp b.low { color: #ffd23f; }
-.st-hp b.zero { color: #ff5a4f; }
+
 .fx-ring.hit { width: 70px; height: 70px; border-color: #ff5a4f; box-shadow: 0 0 14px #ff5a4f, inset 0 0 10px rgba(255, 120, 100, .7); }
 .fx-pop.note { font-size: 20px; color: #ffd23f; }
 .talk-sub .red { color: #ff7a70; }
