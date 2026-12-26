@@ -406,7 +406,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* バトル画面の下の帯：メロン課長の吹き出し ＋ RESET */
 .bfoot { flex: 0 0 50px; display: flex; align-items: center; gap: 12px; padding: 0 4px; min-width: 0; }
 .bfoot .melon-banner { position: static; transform: none; flex: 1 1 0; min-width: 0; gap: 12px; }
-.bfoot .melon-banner:active { transform: translateY(2px); }
+.bfoot .melon-banner:active { transform: none; }
+.bfoot .melon-bubble { font-size: min(14px, 3.5vw); padding: 0 4px; letter-spacing: -.02em; } .bfoot, .bfoot .melon-banner { gap: 10px; }
 .bfoot .melon-icon { width: 44px; height: 44px; }
 .bfoot .melon-bubble { height: 44px; flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 8px; font-size: min(15px, 3.9vw); border-width: 3px; border-radius: 16px; }
 .bfoot .melon-bubble::before { left: -13px; border-width: 8px 13px 8px 0; }
@@ -418,3 +419,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .reset-ask-box { padding: 18px 20px; text-align: center; font-size: 18px; line-height: 1.5; }
 .reset-ask-btns { display: flex; gap: 16px; margin-top: 14px; }
 .reset-ask-btns button { flex: 1; margin: 0; text-align: center; padding: 8px 14px; font-size: 17px; }
+@media (max-width: 340px) { .bfoot .melon-bubble { font-size: 11.5px; } .bfoot .melon-icon { width: 38px; height: 38px; } }
