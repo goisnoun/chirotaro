@@ -492,3 +492,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-height: 600px) { .rk-face { height: 28px; } .rk-row img, .result .rk-row img, .result .rk-row.mvp img { height: 28px; } }
 @media (max-width: 345px) { .rk-row { gap: 5px; padding-left: 6px; padding-right: 6px; } .rk-head { padding: 0 6px; } .rk-face { width: 34px; } .rk-mvp { min-width: 3.2em; } .rk-mvp em { padding: 1px 5px; font-size: 12px; } .rk-head span:not(:first-child), .rk-row .rk-n { width: 2.6em; } .result-dmg { white-space: nowrap; font-size: 14px; } }
 .title-copy { font-size: min(19px, 5vw); } @media (max-height: 700px) { .title-copy { font-size: min(17px, 5vw); } }
+/* 「⚀⚁⚂ ＝16 → 20 ⇧」：合計の前に＝、数字は左詰め（文字の大きさはそのまま） */
+.stat-row { grid-template-columns: 38px 84px minmax(0, 1fr) 22px; justify-content: stretch; }
+.st-sum { justify-content: flex-start; padding-left: 4px; }
+.st-eq { font-size: 13px; color: #cfd5ff; margin-right: -1px; }
+@media (max-width: 375px) { .stat-row { grid-template-columns: 36px 80px minmax(0, 1fr) 20px; } }
+@media (max-width: 345px) { .stat-row { grid-template-columns: 32px 68px minmax(0, 1fr) 17px; } .st-sum { padding-left: 2px; } }
+.stat-row { grid-template-columns: 32px 82px minmax(0, 1fr) 20px; column-gap: 2px; }
+.st-sum { padding-left: 0; gap: 2px; }
+.st-eq { font-size: 15px; margin-right: 1px; }
+@media (max-width: 375px) { .stat-row { grid-template-columns: 30px 77px minmax(0, 1fr) 18px; } .st-name { font-size: 14px; } }
+@media (max-width: 345px) { .stat-row { grid-template-columns: 28px 66px minmax(0, 1fr) 16px; } .st-name { font-size: 13px; } .st-chain svg { width: 16px; height: 18px; } }
+@media (max-width: 375px) { .stat-row { grid-template-columns: 30px 74px minmax(0, 1fr) 17px; } .st-dice .die { width: 24px; height: 24px; } .st-to { font-size: 11px; } .st-chain svg { width: 16px; height: 18px; } }
+@media (max-width: 345px) { .stat-row { grid-template-columns: 26px 61px minmax(0, 1fr) 14px; column-gap: 1px; } .st-dice .die { width: 19px; height: 19px; } .st-name { font-size: 12px; } .st-eq { font-size: 13px; } .st-n { font-size: 14px; } .st-n.tame { font-size: 15px; } .st-chain svg { width: 14px; height: 16px; } }

@@ -177,7 +177,7 @@
     // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は残っている目と💤。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
-      const num = r && r.tame != null ? `<span class="st-n">${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-to">→</span><span class="st-n tame">${r.tame}</span>` : ''; // 「出目の合計（チェーンはこれで比べる）→ ため」。数値がないときは空（undefined を出さない）
+      const num = r && r.tame != null ? `<span class="st-eq">=</span><span class="st-n">${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-to">→</span><span class="st-n tame">${r.tame}</span>` : ''; // 「出目の合計（チェーンはこれで比べる）→ ため」。数値がないときは空（undefined を出さない）
       const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
         `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : num}</b>` +
