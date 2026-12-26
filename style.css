@@ -156,8 +156,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fx-ball.c0 { background: #ff9fbd; } .fx-ball.c1 { background: #fff; } .fx-ball.c2 { background: #8fdc7c; }
 .fx-count { transform: translate(-50%, -50%); font-size: 26px; font-weight: 900; line-height: 1; color: #ffe14d; -webkit-text-stroke: 5px #3a2300; paint-order: stroke fill; z-index: 11; }
 /* 一斉攻撃：煙の中のドカ・バキ（煙そのものは app.js が canvas に描く） */
-.fx-kapow { opacity: 0; z-index: 12; font-size: 34px; font-weight: 900; line-height: 1; white-space: nowrap; color: #17161d; -webkit-text-stroke: 7px #fff; paint-order: stroke fill; }
-.fx-kapow.red { color: #c4122f; }
+/* 一斉攻撃の効果音（ドカ・バキ…）：漫画の描き文字ふう。極太・黄色に太い黒縁＋白い外ふち・ずらした影（傾きは app.js で） */
+.fx-kapow { opacity: 0; z-index: 12; font-family: "Hiragino Sans", "Hiragino Kaku Gothic StdN", "Arial Black", sans-serif; font-size: 38px; font-weight: 900; font-style: italic; line-height: 1; letter-spacing: -.04em; white-space: nowrap;
+  color: #ffe31a; -webkit-text-stroke: 8px #17161d; paint-order: stroke fill; filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(4px 5px 0 #17161d); }
+.fx-kapow.red { color: #ff3b3b; }
 /* ×3だけ：4人の顔のカットイン、ぎざぎざの吹き出し */
 .fx-cutin { inset: 0; z-index: 14; overflow: hidden; }
 .cut { position: absolute; top: 0; bottom: 0; width: 34%; clip-path: polygon(24% 0, 100% 0, 76% 100%, 0 100%); background: #fff; }
@@ -285,19 +287,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ===== 仕上げ（12/26）：タイトル・段階解放・鬼メタル ===== */
 /* タイトル：鬼メタルの大きな影（とんがり帽子の先と丸い頭が上の方に見える。うっすら） */
-#screen-title > .title-box { position: relative; z-index: 1; padding-bottom: 64px; }
+#screen-title > .title-box { position: relative; z-index: 1; padding-bottom: 74px; }
 .title-shadow { position: absolute; z-index: 0; left: 50%; top: calc(-1 * min(150vw, 780px) * .15); width: min(150vw, 780px); transform: translateX(-50%); pointer-events: none; user-select: none;
   image-rendering: pixelated; opacity: .75; filter: drop-shadow(0 0 2px rgba(190, 150, 255, .35)) drop-shadow(0 0 22px rgba(150, 90, 255, .3)); }
 /* ロゴは画像（副題「〜共闘無理ゲー〜」も絵に入っている） */
 .title-logo { width: 100%; display: flex; justify-content: center; font-size: 0; -webkit-text-stroke: 0; text-shadow: none; }
 .title-logo img { width: min(100%, 400px); max-height: 23dvh; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
-/* 下のバナー：2人対戦ならチロモン */
-.title-banner { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 10px 12px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 16px; letter-spacing: .04em;
-  background: linear-gradient(90deg, #1d55d8 0 50%, #d8283a 50% 100%); border: 3px solid #fff; box-shadow: 0 0 0 2px #05051a, 0 4px 12px rgba(0, 0, 0, .5); text-shadow: 1px 1px 0 #05051a; }
-.title-banner b { font-size: 19px; color: #ffe14d; margin-left: 2px; }
-.title-banner span { font-size: 12px; margin-left: 6px; }
-.title-banner:active { filter: brightness(1.25); transform: scale(.98); }
+/* 下のバナー：メロン課長の吹き出し（クイッククエストのフッターと同じ形：白い丸枠のアイコン＋白地・黄色い枠・左にしっぽの吹き出し） */
+.melon-banner { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; text-decoration: none; }
+.melon-banner:active { transform: translateX(-50%) translateY(3px); }
+.melon-icon { width: 54px; height: 54px; border-radius: 50%; display: block; box-shadow: 0 0 0 3px #fff; flex: none; }
+.melon-bubble { position: relative; display: flex; align-items: center; height: 54px; padding: 0 18px; background: #fff; border: 4px solid #f5cf3a; border-radius: 20px; color: #222; font-size: min(17px, 4.4vw); font-weight: bold; white-space: nowrap; text-shadow: none; }
+.melon-bubble::before { content: ''; position: absolute; left: -16px; top: 50%; transform: translateY(-50%); border-style: solid; border-width: 10px 16px 10px 0; border-color: transparent #f5cf3a transparent transparent; }
+.melon-bubble::after { content: ''; position: absolute; left: -10px; top: 50%; transform: translateY(-50%); border-style: solid; border-width: 6px 10px 6px 0; border-color: transparent #fff transparent transparent; }
+/* タイトルの絵：赤鬼が左、桃太郎・さる・きじ・いぬが右に横並びで鬼の方を向く */
+.title-art .t-oni.red { left: -6%; bottom: 4%; height: 96%; }
+.title-art .t-party { left: auto; right: -2%; bottom: 0; width: 62%; justify-content: flex-end; gap: 0; }
+.title-art .t-party img { height: min(14dvh, 112px); margin-left: -5%; }
+/* 鬼をえらぶ画面の背景：あおおに戦の城の入り口（文字が読めるよう暗く重ねる） */
+.rank { background: linear-gradient(rgba(5, 4, 15, .45), rgba(5, 4, 15, .78)), url(assets/bg/bg-castle-gate.jpg?v=1) 50% 30% / cover no-repeat; }
 /* 裏技で解放したときの知らせ */
 .unlock { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); pointer-events: none; }
 .unlock-box { padding: 16px 22px; font-size: 20px; text-align: center; line-height: 1.5; }
@@ -326,3 +334,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result.flee .result-title { color: #d9e4f2; }
 .result-unlock { display: block; margin: 6px 0 2px; color: #7dff9a; font-size: 15px; }
 @media (max-height: 700px) { .title-logo { font-size: 0; } .title-logo img { max-height: 21dvh; } }
+/* イカサマ防止のタイマー（カメラ枠の真ん中に 3→2→1 を大きく） */
+.countdown { position: absolute; left: 50%; top: 60%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; font-size: min(34vw, 150px); font-weight: 900; line-height: 1;
+  color: #ffe14d; -webkit-text-stroke: 8px #17161d; paint-order: stroke fill; text-shadow: 0 6px 0 #17161d, 0 0 30px rgba(255, 200, 60, .7); }
+.stage-pause.cd { align-items: flex-start; padding-top: 12%; font-size: 19px; }

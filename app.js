@@ -29,8 +29,8 @@
 
   const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
     5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
-  // 1の目＝赤きびだんご（串にささった赤いだんご。サイコロの枠も赤くする）
-  const RED_DANGO_MARK = '<path d="M50 50 L82 82" stroke="#a8692c" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="48" r="25" fill="#e0262c" stroke="#7d0a10" stroke-width="5"/><ellipse cx="39" cy="38" rx="8" ry="5.5" fill="#ffc2c2" transform="rotate(-35 39 38)"/>';
+  // 1の目＝赤きびだんご（ただの赤い丸。串などの線は入れない。サイコロの枠も赤くする）
+  const RED_DANGO_MARK = '<circle cx="50" cy="50" r="22" fill="#e0262c"/>';
   const die = v => `<svg class="die${v === B.RED_DANGO ? ' one' : ''}" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fff" stroke="${v === B.RED_DANGO ? '#e0262c' : '#17161d'}" stroke-width="7"/>` +
     (PIPS[v] || []).map(([x, y]) => v === B.RED_DANGO ? RED_DANGO_MARK : `<circle cx="${x}" cy="${y}" r="9.5" fill="#17161d"/>`).join('') + '</svg>';
 
@@ -225,10 +225,31 @@
       pause('⚔️ ももたろうの ごうれいで<br>いっせいこうげき！');
       return setCmd(turnTitle(c), [{ label: 'こうげき', act: partyAttack }]);
     }
+    if (c.who !== B.ORDER[0]) return startCountdown(c); // 2人目（きじ）からはイカサマ防止のタイマー
     pause('🎲 サイコロを ふったら<br>「よみとる」を おしてね');
     setCmd(turnTitle(c), [{ label: 'よみとる', act: beginReading }]);
   }
-  function pause(html) { $('stage-pause').hidden = false; $('stage-pause').innerHTML = html; }
+  // イカサマ防止のタイマー：番の始めに 3→2→1 を大きく出し、0で自動的に読み取りを始める（その前に「よみとる」を押してもよい）
+  const COUNTDOWN = 3;
+  let cdTimer = 0;
+  function stopCountdown() { clearTimeout(cdTimer); cdTimer = 0; const e = $('countdown'); if (e) e.hidden = true; }
+  function startCountdown(c) {
+    stopCountdown();
+    const gen = S, round = S.round, who = c.who, e = $('countdown');
+    pause('🎲 いますぐ サイコロを ふって！'); $('stage-pause').classList.add('cd'); // 文字は上に寄せ、真ん中に数字
+    setCmd(turnTitle(c), [{ label: 'よみとる', act: () => { stopCountdown(); beginReading(); } }]);
+    mark('countdown', { who, round });
+    const still = () => S === gen && phase === 'wait' && S.round === round && (B.current(S) || {}).who === who;
+    const tick = n => {
+      if (!still()) return stopCountdown();
+      if (n <= 0) { stopCountdown(); return beginReading(); }
+      e.hidden = false; e.textContent = n;
+      e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 0.9 }], { duration: 1000, easing: 'ease-out', fill: 'forwards' });
+      cdTimer = setTimeout(() => tick(n - 1), 1000);
+    };
+    tick(COUNTDOWN);
+  }
+  function pause(html) { $('stage-pause').hidden = false; $('stage-pause').classList.remove('cd'); $('stage-pause').innerHTML = html; }
   function busy(html) { // 演出中：ボタンを消してカメラ枠に一言
     phase = 'busy';
     stopReading();
@@ -250,6 +271,7 @@
   }
   function beginReading() {
     if (phase !== 'wait') return;
+    stopCountdown();
     vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     phase = 'reading';
@@ -603,10 +625,30 @@
     on = false; cv.remove();
   }
   // 煙のかたまり：まず全部の丸をふちの色で大きめに描き、その上に影→明るい面を重ねる（丸どうしがつながって1つの雲に見える）
-  function drawSmoke(c, puffs) {
+  const SMOKE = { white: ['#7a6a60', '#d8c6b6', '#fff7ea'], pink: ['#b0607a', '#f4b6c8', '#ffe6ee'] }; // ふち・影・明るい面
+  function drawSmoke(c, puffs, tone) {
+    const [edge, shade, lit] = SMOKE[tone || 'white'];
     const disc = (x, y, r, col) => { if (r <= 0) return; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
-    for (const p of puffs) disc(p.x, p.y, p.r > 1 ? p.r + 2.5 : 0, '#7a6a60');
-    for (const p of puffs) { disc(p.x, p.y, p.r, '#d8c6b6'); disc(p.x - p.r * 0.06, p.y - p.r * 0.13, p.r * 0.87, '#fff7ea'); }
+    for (const p of puffs) disc(p.x, p.y, p.r > 1 ? p.r + 2.5 : 0, edge);
+    for (const p of puffs) { disc(p.x, p.y, p.r, shade); disc(p.x - p.r * 0.06, p.y - p.r * 0.13, p.r * 0.87, lit); }
+  }
+  // 桃のマーク（中心 x, y・大きさ s）：ハート形の実に、割れ目の線と葉っぱ2枚
+  function drawPeach(c, x, y, s) {
+    c.save(); c.translate(x, y);
+    c.lineJoin = 'round'; c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = '#8a2c45';
+    c.fillStyle = '#5fae3a';
+    for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * s * 0.2, -s * 0.5, s * 0.24, s * 0.11, k * -0.5, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    const g = c.createRadialGradient(-s * 0.2, -s * 0.15, s * 0.05, 0, 0, s * 0.6);
+    g.addColorStop(0, '#fff2f5'); g.addColorStop(0.45, '#ffa4bd'); g.addColorStop(1, '#f2607f');
+    c.fillStyle = g; c.beginPath();
+    c.moveTo(0, -s * 0.36);
+    c.bezierCurveTo(s * 0.3, -s * 0.62, s * 0.62, -s * 0.25, s * 0.5, s * 0.08);
+    c.bezierCurveTo(s * 0.4, s * 0.36, s * 0.12, s * 0.5, 0, s * 0.56);
+    c.bezierCurveTo(-s * 0.12, s * 0.5, -s * 0.4, s * 0.36, -s * 0.5, s * 0.08);
+    c.bezierCurveTo(-s * 0.62, -s * 0.25, -s * 0.3, -s * 0.62, 0, -s * 0.36);
+    c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(0, -s * 0.3); c.quadraticCurveTo(-s * 0.12, s * 0.1, 0, s * 0.5); c.stroke(); // 割れ目
+    c.restore();
   }
   const easeOut = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
   // 煙の中でもくもくと袋だたき：煙がわき続け、4人は中に入ったまま時々1人ずつ飛び出し、当たるたびに光とドカ・バキ
@@ -618,6 +660,10 @@
     const LIFE = 620, OUT = 240, base = [], boil = [];
     for (let i = 0; i < 13; i++) { const a = i * 2.4, d = Math.sqrt(i / 13); base.push({ x: Math.cos(a) * d * 0.72, y: Math.sin(a) * d * 0.5, r: 0.42 - d * 0.08, s: i * 1.9 }); } // 芯
     for (let i = 0; i < 26; i++) { const a = i * 2.4 + 0.6; boil.push({ a, r: 0.2 + (i * 7 % 10) / 55, off: i / 26 * LIFE }); } // ふちからわき続ける煙
+    const pops = Array.from({ length: 8 + level * 6 }, (_, i) => { // はじけるきびだんご（場所・時刻・跳ね方）
+      const a = i * 2.4 + 0.3, d = 0.25 + (i * 7 % 10) / 22;
+      return { at: 120 + (i / (8 + level * 6)) * (ms - OUT - 300), life: 420 + (i * 37 % 160), x: o.x + Math.cos(a) * d * R * 0.7, y: cy + Math.sin(a) * d * R * 0.45, vx: (i % 2 ? 1 : -1) * (0.25 + (i * 13 % 10) / 25), up: 0.35 + (i * 11 % 10) / 22 };
+    });
     const hit = Array.from({ length: hits }, (_, i) => { // 当たる場所と時刻
       const a = i * 2.4 - 1.1; return { at: 150 + i * (ms - OUT - 330) / (hits - 1), x: o.x + Math.cos(a) * R * 0.72, y: cy + Math.sin(a) * R * 0.5, a };
     });
@@ -630,6 +676,16 @@
         list.push({ x: o.x + Math.cos(b.a) * d * R * g, y: cy + (Math.sin(b.a) * d * 0.72 - u * 0.16) * R * g, r: b.r * R * g * Math.min(1, u * 4) * (u > 0.65 ? (1 - u) / 0.35 : 1) * 1.25 });
       }
       drawSmoke(c, list.sort((p, q) => p.y - q.y)); // 下の煙ほど手前
+      for (const d of pops) { // きびだんご：煙の中からポップコーンのようにはじけて、放物線で飛び跳ねる
+        const u = (t - d.at) / d.life; if (u < 0 || u > 1) continue;
+        const x = d.x + d.vx * u * R, y = d.y - (Math.sin(Math.PI * Math.min(1, u * 1.25)) * d.up + (u > 0.8 ? -(u - 0.8) * 0.2 : 0)) * R, r = Math.max(3.5, R * 0.085) * (u < 0.1 ? u / 0.1 : 1);
+        c.globalAlpha = (1 - out) * (u > 0.85 ? (1 - u) / 0.15 : 1);
+        c.fillStyle = '#5b4636'; c.beginPath(); c.arc(x, y, r + 2, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+        c.fillStyle = '#e9e1d4'; c.beginPath(); c.arc(x + r * 0.2, y + r * 0.25, r * 0.55, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(x - r * 0.15, y - r * 0.15, r * 0.6, 0, TAU); c.fill();
+      }
+      c.globalAlpha = 1 - out;
       for (const h of hit) { // ヒットの光：ぎざぎざの星と、外へ走る筋
         const u = (t - h.at) / 190; if (u < 0 || u > 1) continue;
         c.save(); c.globalAlpha = (1 - out) * (1 - u * u); c.translate(h.x, h.y); c.rotate(h.a);
@@ -658,7 +714,7 @@
     });
     $('oni-img').animate([{ transform: 'translateX(0) rotate(0)' }, { transform: 'translateX(-8px) rotate(-3deg)' }, { transform: 'translateX(8px) rotate(3deg)' }, { transform: 'translateX(0) rotate(0)' }], { duration: T(150), iterations: Math.round(ms / 150) });
     hit.forEach((h, i) => {
-      const w = el('fx-kapow' + (i % 3 === 1 ? ' red' : ''), h.x, h.y - 6, HIT_WORDS[i % HIT_WORDS.length]), at = `translate(-50%,-50%) rotate(${i % 2 ? 13 : -13}deg)`;
+      const w = el('fx-kapow' + (i % 3 === 1 ? ' red' : ''), h.x, h.y - 6, HIT_WORDS[i % HIT_WORDS.length]), at = `translate(-50%,-50%) rotate(${i % 2 ? 11 : -11}deg) skewX(-10deg)`; // 漫画の効果音ふう（太字・太い縁・傾け）
       ps.push(anim(w, [{ transform: `${at} scale(.3)`, opacity: 0 }, { transform: `${at} scale(1.45)`, opacity: 1, offset: 0.12 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.4 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.8 }, { transform: `${at} scale(1.1)`, opacity: 0 }], 400, { delay: T(h.at), fill: 'both' }).then(() => w.remove()));
     });
     await Promise.all(ps);
@@ -675,7 +731,7 @@
     await Promise.all(ps);
     box.remove();
   }
-  // ×3だけ：とどめの大爆発。白い光のあと、ツノの生えた鬼の顔のきのこ雲が立ちのぼる（約1.7秒）
+  // ×3だけ：桃太郎のとどめ。白い光のあと、桃のマークが入った薄ピンクのきのこ雲が立ちのぼる（約1.7秒）
   function blastFx() {
     mark('anim_blast', {});
     const o = oniBody();
@@ -685,17 +741,12 @@
       c.globalAlpha = 1 - out;
       for (let i = 0; i < 9; i++) add((i - 4) * S * 0.42 * up, ground + Math.abs(i - 4) * 2, S * (0.42 - Math.abs(i - 4) * 0.04), i);          // 地面をはう煙
       for (let i = 0; i < 5; i++) add(sway * 0.5, ground + (hy - ground) * (i / 5), S * 0.34, i + 20);                                          // 柱
-      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) add(s * S * (0.62 + i * 0.1) + sway, hy - S * (0.55 + i * 0.2), S * (0.3 - i * 0.05), i + 30 + s); // ツノ
-      for (let i = 0; i < 11; i++) { const a = Math.PI * 2 * i / 11; add(Math.cos(a) * S * 0.72 + sway, hy + Math.sin(a) * S * 0.5, S * 0.42, i + 40); }        // 顔
+      for (let i = 0; i < 11; i++) { const a = Math.PI * 2 * i / 11; add(Math.cos(a) * S * 0.72 + sway, hy + Math.sin(a) * S * 0.5, S * 0.42, i + 40); }        // まるい雲の頭
       add(sway, hy, S * 0.72, 60);
-      drawSmoke(c, list);
-      if (up > 0.5) { // 目と、牙のある口
+      drawSmoke(c, list, 'pink');
+      if (up > 0.5) { // 桃のマーク
         c.globalAlpha = (1 - out) * Math.min(1, (up - 0.5) * 3);
-        c.fillStyle = '#6b4a3c';
-        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x0 + sway + s * S * 0.12, hy + S * 0.02); c.lineTo(x0 + sway + s * S * 0.62, hy - S * 0.32); c.quadraticCurveTo(x0 + sway + s * S * 0.66, hy + S * 0.2, x0 + sway + s * S * 0.3, hy + S * 0.16); c.fill(); }
-        c.beginPath(); c.moveTo(x0 + sway - S * 0.48, hy + S * 0.36); c.quadraticCurveTo(x0 + sway, hy + S * 0.5, x0 + sway + S * 0.48, hy + S * 0.36); c.quadraticCurveTo(x0 + sway, hy + S * 0.92, x0 + sway - S * 0.48, hy + S * 0.36); c.fill();
-        c.fillStyle = '#fff7ea';
-        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x0 + sway + s * S * 0.34, hy + S * 0.4); c.lineTo(x0 + sway + s * S * 0.25, hy + S * 0.62); c.lineTo(x0 + sway + s * S * 0.16, hy + S * 0.43); c.fill(); }
+        drawPeach(c, x0 + sway, hy + S * 0.04, S * 0.95);
       }
       const fl = 1 - t / 260; if (fl > 0) { c.globalAlpha = fl * 0.85; c.fillStyle = '#fffdf2'; c.fillRect(0, 0, w, h); } // 1回だけの白い光
     });
