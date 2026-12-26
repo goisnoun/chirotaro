@@ -457,3 +457,37 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .howto .sw.green { border-color: #2ee66b; } .howto .sw.gray { border-color: #aab0ba; } .howto .sw.orange { border-color: #ff9f1c; }
 .howto-close { position: sticky; bottom: 8px; flex: none; margin: 4px 0 8px; }
 @media (max-height: 700px) { .howto-btn { padding: 5px 12px; font-size: 14px; } }
+/* HPの文字：鬼と一行で同じ大きさ・同じ位置（枠の内側 8px から） */
+.oni-plate, .party-hp { font-size: 13px; gap: 6px; }
+.oni-plate b, .party-hp b { font-size: 17px; color: #fff; }
+.oni-plate { padding: 2px 8px; height: 30px; }
+
+@media (max-width: 375px) { .oni-plate, .party-hp { font-size: 12px; } .oni-plate b, .party-hp b { font-size: 16px; } }
+@media (max-width: 345px) { .oni-plate, .party-hp { font-size: 11px; gap: 5px; } }
+/* ステータス行：「15 → 30 ⇧」（ためは黄色） */
+.stat-row { grid-template-columns: 38px 84px 66px 22px; }
+.st-sum { flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 3px; line-height: 1; }
+.st-n { font-size: 16px; }
+.st-n.tame { font-size: 18px; }
+.st-to { font-size: 12px; color: #cfd5ff; }
+@media (max-width: 375px) { .stat-row { grid-template-columns: 36px 80px 62px 20px; } .st-dice .die { width: 25px; height: 25px; } }
+@media (max-width: 345px) { .stat-row { grid-template-columns: 32px 68px 58px 17px; } .st-n { font-size: 14px; } .st-n.tame { font-size: 16px; } }
+/* たべるボタンは大きめ */
+.cmd-btn.main.eat { padding: 24px 4px; font-size: 26px; letter-spacing: .08em; }
+@media (max-height: 700px) { .cmd-btn.main.eat { padding: 18px 4px; font-size: 23px; } }
+/* 一斉攻撃：ためた数＋倍率（×2・×3 は良い効果なので目立たせる） */
+.fx-pop.charge { font-size: 30px; color: #fff; display: flex; align-items: center; gap: 4px; }
+.pop-mult { font-size: 36px; color: #ffe14d; -webkit-text-stroke: 5px #5a2a00; text-shadow: 0 0 12px rgba(255, 200, 40, 1), 0 0 24px rgba(255, 140, 0, .9); }
+.pop-mult.m3 { font-size: 46px; color: #fff36b; text-shadow: 0 0 14px #fff2a0, 0 0 28px rgba(255, 150, 0, 1), 0 0 40px rgba(255, 80, 0, .8); animation: pm-flash .16s steps(2) infinite; }
+@keyframes pm-flash { 50% { color: #ffb84d; } }
+@media (prefers-reduced-motion: reduce) { .pop-mult.m3 { animation: none; } }
+/* 結果のランキング：顔の枠を同じ幅に、MVP は別の列にして名前と数字がずれないように */
+.rk-face { flex: none; width: 46px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.rk-row img, .result .rk-row img, .result .rk-row.mvp img { height: 38px; max-width: 46px; object-fit: contain; }
+.result .rk-row.mvp img { transform: scale(1.2); transform-origin: 50% 80%; }
+.rk-row .rk-name { margin-right: 0; width: 3em; }
+.rk-mvp { margin-right: auto; min-width: 3.6em; }
+.result > .result-btns { margin-top: clamp(10px, 4.5vh, 40px); }
+@media (max-height: 700px) { .rk-face { height: 32px; } .rk-row img, .result .rk-row img, .result .rk-row.mvp img { height: 32px; } }
+@media (max-height: 600px) { .rk-face { height: 28px; } .rk-row img, .result .rk-row img, .result .rk-row.mvp img { height: 28px; } }
+@media (max-width: 345px) { .rk-row { gap: 5px; padding-left: 6px; padding-right: 6px; } .rk-head { padding: 0 6px; } .rk-face { width: 34px; } .rk-mvp { min-width: 3.2em; } .rk-mvp em { padding: 1px 5px; font-size: 12px; } .rk-head span:not(:first-child), .rk-row .rk-n { width: 2.6em; } .result-dmg { white-space: nowrap; font-size: 14px; } }

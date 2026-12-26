@@ -177,7 +177,7 @@
     // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は残っている目と💤。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
-      const num = r && r.tame != null ? `<span class="st-n"><i>ごうけい</i>${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-n tame"><i>ため</i>${r.tame}</span>` : ''; // 出目の合計（チェーンはこれで比べる）と ため。数値がないときは空（undefined を出さない）
+      const num = r && r.tame != null ? `<span class="st-n">${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-to">→</span><span class="st-n tame">${r.tame}</span>` : ''; // 「出目の合計（チェーンはこれで比べる）→ ため」。数値がないときは空（undefined を出さない）
       const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
         `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : num}</b>` +
@@ -213,7 +213,7 @@
     }
     cmdKey = key;
     const first = items.findIndex(i => !i.disabled && i.act);
-    $('cmd-list').innerHTML = items.map((it, k) => `<button class="cmd-btn${k === first ? ' main' : ''}">${it.label}</button>`).join('');
+    $('cmd-list').innerHTML = items.map((it, k) => `<button class="cmd-btn${k === first ? ' main' : ''}${it.cls ? ' ' + it.cls : ''}">${it.label}</button>`).join('');
     $('cmd-list').querySelectorAll('button').forEach((b, k) => { b.onclick = items[k].act || null; });
     if (first >= 0) autoClick($('cmd-list').querySelectorAll('button')[first]);
   }
@@ -302,7 +302,7 @@
         renderAll();
       }
       $('chips').hidden = true;
-      return setCmd(title, [{ label: 'たべる', act: () => act(vals) },
+      return setCmd(title, [{ label: 'たべる', cls: 'eat', act: () => act(vals) },
         { label: 'よみとる', act: reread }]);
     }
     if (!camera.on) {
@@ -461,7 +461,8 @@
     mark('event', { who: ev.who, kind: ev.kind, round: ev.round, parts: ev.parts, charge: ev.charge, mult: ev.mult, dmg: ev.dmg, from: ev.from, to: ev.to });
     renderAll(ev.who);
     const hero = rectIn(document.querySelector('#party .member[data-id="momotaro"] .spr'));
-    await pop(`ため ${ev.charge}` + (ev.mult > 1 ? ` ×${ev.mult}` : ''), 'note', 0, { x: hero.x - hero.w * 1.1, y: hero.y + hero.h * 0.95 });
+    // ためた数だけ。倍率（×2・×3）は良い効果なので大きく光らせる
+    await pop(`${ev.charge}` + (ev.mult > 1 ? `<span class="pop-mult m${ev.mult}">×${ev.mult}</span>` : ''), 'note charge', 0, { x: hero.x - hero.w * 1.1, y: hero.y + hero.h * 0.95 });
     const big = ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1]; // 最大チェーン（×3）だけの特別演出（カットイン・鬼の顔のきのこ雲・ぎざぎざの特大ダメージ）
     if (big) await cutInFx();
     await rushFx(() => {
@@ -615,9 +616,13 @@
     await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })).concat(jump));
     await brawlFx(run, o, orc, level);
     // 真上から落ちてきて、とどめの一撃
-    mark('anim_dive', {});
-    const fall = anim(hero.g, [{ transform: `translate(${heroX}px, ${sky}px) rotate(180deg) scale(1.15)`, opacity: 1 }, { transform: `translate(${heroX}px, ${hero.ty - 30}px) rotate(330deg) scale(1.15)`, opacity: 1, offset: 0.8 },
-      { transform: `translate(${heroX}px, ${hero.ty}px) rotate(360deg) scale(1.15)`, opacity: 1 }], 380, { easing: 'ease-in' });
+    mark('anim_dive', { spin: level >= 3 });
+    const fall = level >= 3 // ×3：高速で横回転（コマのように）しながら降りてくる
+      ? anim(hero.g, [{ transform: `translate(${heroX}px, ${sky}px) rotateY(0deg) scale(1.15)`, opacity: 1 }, { transform: `translate(${heroX}px, ${hero.ty - 30}px) rotateY(1980deg) scale(1.15)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(${heroX}px, ${hero.ty}px) rotateY(2160deg) scale(1.15)`, opacity: 1 }], 560, { easing: 'ease-in' })
+      : anim(hero.g, [{ transform: `translate(${heroX}px, ${sky}px) rotate(180deg) scale(1.15)`, opacity: 1 }, { transform: `translate(${heroX}px, ${hero.ty - 30}px) rotate(330deg) scale(1.15)`, opacity: 1, offset: 0.8 },
+        { transform: `translate(${heroX}px, ${hero.ty}px) rotate(360deg) scale(1.15)`, opacity: 1 }], 380, { easing: 'ease-in' });
+    if (level >= 3) hero.g.classList.add('spin');
     for (let i = 0; i < 3; i++) { // 落ちる軌跡の線
       const ln = el('fx-fall', orc.x + orc.w * RUSH.momotaro[0] + hero.r.w / 2 + (i - 1) * hero.r.w * 0.28, 0);
       ln.style.height = Math.max(20, hero.r.y + hero.ty) + 'px';
@@ -811,7 +816,7 @@
   function pop(text, kind, k, at) {
     mark('anim3_pop', { text: String(text), kind });
     const o = at || oniBody(), dx = k ? ((k % 2 ? -1 : 1) * 28 * Math.ceil(k / 2)) : 0, dy = k ? -18 * k : 0;
-    const p = el('fx-pop' + (kind === 'note' || kind === 'heal' ? ' ' + kind : ''), o.x + dx, o.y + dy, String(text));
+    const p = el('fx-pop' + (/^(note|heal)/.test(kind) ? ' ' + kind : ''), o.x + dx, o.y + dy, String(text));
     return anim(p, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 1, offset: 0.18 },
       { transform: 'translate(-50%,-50%) scale(.95)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.4 },
       { transform: 'translate(-50%, calc(-50% - 22px)) scale(1)', opacity: 1, offset: 0.78 }, { transform: 'translate(-50%, calc(-50% - 34px)) scale(1)', opacity: 0 }], POP_MS, { easing: 'linear' }).then(() => p.remove());
@@ -937,7 +942,7 @@
     // 食べた数（その試合で出した目の合計）の順位。1位がMVP（同じ数なら複数人）。累計はブラウザに保存した数
     $('result-rank').innerHTML = '<div class="rk-head"><span>たべた数</span><span>今回</span><span>累計</span></div>' + B.ranking(S).map(x => {
       const mvp = x.rank === 1 && x.eaten > 0;
-      return `<div class="rk-row${mvp ? ' mvp' : ''}"><span class="rk-no">${x.rank}い</span><img src="assets/sprites/${x.who}-front-1.png" alt=""><span class="rk-name">${B.nameOf(x.who)}${mvp ? ' <em>MVP</em>' : ''}</span>` +
+      return `<div class="rk-row${mvp ? ' mvp' : ''}"><span class="rk-no">${x.rank}い</span><span class="rk-face"><img src="assets/sprites/${x.who}-front-1.png" alt=""></span><span class="rk-name">${B.nameOf(x.who)}</span><span class="rk-mvp">${mvp ? '<em>MVP</em>' : ''}</span>` +
         `<b class="rk-n">${x.eaten}</b><span class="rk-n total">${record.total[x.who]}</span></div>`;
     }).join('');
     const next = party && S.oniKind === 'red'; // 赤鬼を倒したら青鬼への挑戦を案内

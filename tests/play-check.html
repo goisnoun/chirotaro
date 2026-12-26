@@ -2,7 +2,7 @@
 <!-- 確認用：index.html?manual を本物のボタンで決着まで遊ぶ（階級えらび → よみとる → 目を入力 → たべる → こうげき …）。
      使い方：tests/play-check.html?oni=red&rolls=234,614,625,…  rolls を省くと乱数、足りなくなったら乱数で続ける。&keep で結果画面のまま。&reread で最初の1回だけ再読み取りする。
      画面の数字と battle.js の状態が毎ターン合っているかも調べ、結果を下の <pre> に出す -->
-<meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
+<meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre><script>{ const q = new URLSearchParams(location.search), f = document.getElementById("f"); if (q.get("w")) { f.width = q.get("w"); f.height = q.get("h"); } }</script>
 <script>
   const P = new URLSearchParams(location.search), oni = P.get('oni') || 'red';
   const f = document.getElementById('f'), out = document.getElementById('out'), rec = [], bad = [];
