@@ -9,8 +9,9 @@
  *   4. 奪った目で作った役の値で反撃（全体攻撃）。一行の共有HPから引く。0になったら負け。
  *   ・シゴロ：鬼が1回休み（そのラウンドの 3・4 がなくなる。同じラウンドに2人出しても1回分）。
  *   ・ヒフミ：出した家来が次のラウンドを1回休み（振らない・攻撃に入らない）。1・2・3の目は休みのラウンドも残り、鬼はそこからも奪える。
- *   ・チェーン：溜めが、直前に振った人より大きければ1つつながる（最大2つ）。
+ *   ・チェーン：出目の合計（3つの目の和）が、直前に振った人の合計より大きければ1つつながる（最大2つ）。溜めでは比べない（2・2・2は溜め18、比べるのは合計6）。
  *   ・HPは一行で共有。家来が倒れることはない。
+ *   ・記録：鬼に与えたダメージの合計（dealt）と、家来ごとの食べた数＝出した目の合計（eaten。休みのラウンドは数えない）。MVPは食べた数の一番多い家来。
  *   ・鬼メタル戦だけ：家来がピンゾロを出すと、即勝ちではなく鬼メタルが逃げて終わり（winner 'none'・why 'flee'。討伐には数えない）。
  */
 (function (root) {
@@ -74,16 +75,17 @@
     const s = {
       oniKind: kind, oniMax: hp, oniHp: hp,
       hpMax: PARTY_HP, hp: PARTY_HP, // 一行の共有HP
-      best: {},                  // ベスト溜め（一斉攻撃に入れた溜めの1ラウンド最大値）
+      dealt: 0,                  // この対戦で鬼に与えたダメージの合計（一斉攻撃のダメージ。ピンゾロの即勝ちは残りHPぶん）
+      eaten: {},                 // 家来ごとの食べた数＝その対戦で出した目の合計（1ラウンド＝3つの目の和）
       round: 1, phase: 'roll',   // roll（家来が振る）→ attack → steal → counter（シゴロが出ていれば attack → rest）
       idx: 0,                    // roll のとき ORDER の何番目か
       rolled: {},                // この周の目 { who: { dice, yaku, tame（溜め）, stolen（奪われた目の番号） } }。休みの人は前の周の 1・2・3（tame 0）
-      chain: 0, prevTame: null,
+      chain: 0, prevSum: null,     // チェーンは出目の合計で比べる
       asleep: {}, sleepNext: {}, // このラウンド／次のラウンドを休む家来 { who: true }（ヒフミ）
       oniRest: false,            // このラウンド鬼が休む（シゴロ）
       over: false, winner: null, why: null, log: []
     };
-    for (const p of PARTY) s.best[p.id] = 0;
+    for (const p of PARTY) s.eaten[p.id] = 0;
     return s;
   }
   const multOf = s => CHAIN_MULT[Math.min(s.chain, CHAIN_MULT.length - 1)];
@@ -112,7 +114,7 @@
   function nextRound(s) {
     const kept = {}; // 休む人の目（1・2・3）は残す
     for (const w of ORDER) if (s.sleepNext[w]) kept[w] = Object.assign({}, s.rolled[w], { tame: 0, stolen: null });
-    s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = kept; s.chain = 0; s.prevTame = null; s.oniRest = false;
+    s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = kept; s.chain = 0; s.prevSum = null; s.oniRest = false;
     s.asleep = s.sleepNext; s.sleepNext = {}; // 3人とも休みにはならない（全員ヒフミなら1が3つで、先に赤きびだんごの負け）
     skipSleepers(s);
   }
@@ -121,14 +123,15 @@
   function roll(s, dice) {
     need(s, 'roll');
     const who = ORDER[s.idx], c = calc(dice), tame = c.value, id = c.yaku.id;
-    const chainUp = s.prevTame != null && tame > s.prevTame;
+    const chainUp = s.prevSum != null && c.sum > s.prevSum; // 溜めではなく出目の合計で比べる
     if (chainUp) s.chain++;
-    s.prevTame = tame;
+    s.prevSum = c.sum;
+    s.eaten[who] += c.sum;
     s.rolled[who] = { dice: dice.slice(), yaku: c.yaku, tame, stolen: null };
     const pinzoro = id === 'pinzoro', flee = pinzoro && !!ONI[s.oniKind].pinzoroFlee;
     const ev = { kind: 'roll', who, round: s.round, dice: dice.slice(), sum: c.sum, tame, yaku: c.yaku, yakuId: id, special: SPECIAL.includes(id), chainUp, chain: s.chain, mult: multOf(s), instant: pinzoro && PARTY_PINZORO_WINS && !flee, flee };
     if (flee) { end(s, 'none', 'flee'); return done(s, ev); }
-    if (ev.instant) { s.oniHp = 0; end(s, 'party', 'pinzoro'); return done(s, ev); }
+    if (ev.instant) { s.dealt += s.oniHp; s.oniHp = 0; end(s, 'party', 'pinzoro'); return done(s, ev); }
     if (id === 'shigoro') s.oniRest = true;
     if (id === 'hifumi') s.sleepNext[who] = true;
     s.idx++; skipSleepers(s);
@@ -140,9 +143,9 @@
   function attack(s) {
     need(s, 'attack');
     const parts = awake(s).map(who => ({ who, tame: s.rolled[who].tame }));
-    for (const p of parts) s.best[p.who] = Math.max(s.best[p.who], p.tame);
     const charge = parts.reduce((a, p) => a + p.tame, 0), mult = multOf(s), dmg = charge * mult, from = s.oniHp;
     s.oniHp = Math.max(0, from - dmg);
+    s.dealt += dmg;
     const ev = { kind: 'attack', who: HERO.id, round: s.round, parts, charge, chain: s.chain, mult, dmg, from, to: s.oniHp };
     if (s.oniHp <= 0) end(s, 'party', 'ko'); else s.phase = s.oniRest ? 'rest' : 'steal';
     return done(s, ev);
@@ -184,10 +187,10 @@
     return done(s, ev);
   }
 
-  // ベスト溜めの大きい順（1位がMVP）。同じ数なら同じ順位
+  // 食べた数（出した目の合計）の多い順（1位がMVP。同じ数なら同じ順位で、MVPも複数）
   function ranking(s) {
-    const list = ORDER.map(who => ({ who, best: s.best[who] })).sort((a, b) => b.best - a.best);
-    for (const x of list) x.rank = 1 + list.filter(y => y.best > x.best).length;
+    const list = ORDER.map(who => ({ who, eaten: s.eaten[who] })).sort((a, b) => b.eaten - a.eaten);
+    for (const x of list) x.rank = 1 + list.filter(y => y.eaten > x.eaten).length;
     return list;
   }
 

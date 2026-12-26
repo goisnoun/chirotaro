@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -17,16 +17,15 @@
   <div class="title-box">
     <p class="title-sub">リアルサイコロでガチ運バトル！</p>
     <h1 class="title-logo"><img src="assets/title-logo.png?v=1" alt="鬼すぎチロ太郎 〜共闘無理ゲー〜"></h1>
-    <p class="title-copy">いぬ、きじ、さるで出目をつないで<br>桃太郎とのそうこうげきに備えよう</p>
-    <!-- 赤鬼（左）に、桃太郎・さる・きじ・いぬが横に並んで向かう（あおおには未解放なのでタイトルには出さない） -->
+    <p class="title-copy">もも太郎とそうこうげきだ！</p>
+    <!-- 桃太郎・さる・きじ・いぬの横並び（鬼は出さない。鬼メタルの影は背景に残す） -->
     <div class="title-art" aria-hidden="true">
-      <img class="t-oni red" src="assets/oni/oni-red-flipped.png?v=2" alt="">
       <div class="t-party">
         <img src="assets/sprites/momotaro-side-1.png" alt=""><img src="assets/sprites/saru-side-1.png" alt=""><img src="assets/sprites/kiji-side-1.png" alt=""><img src="assets/sprites/inu-side-1.png" alt="">
       </div>
     </div>
+    <p class="title-ready">サイコロ3つとお椀をよういして、</p>
     <button id="btn-start" class="win-btn big">▶ いどむ</button>
-    <p class="title-note"><b>3人の 出目を つなげ！</b><br>前の人より ためが 大きいと 2ばい、3ばい！<br>お椀とサイコロ3こを よういしてね</p>
   </div>
 
   <!-- 2人で遊ぶならチンチロモンスター（クイッククエストのフッターと同じ、メロン課長の吹き出し。全体が1つのリンクで、別のタブで開く） -->
@@ -42,6 +41,11 @@
   <div id="rank" class="rank" hidden>
     <div class="rank-head win">君たちは どの おにに いどむ？</div>
     <div id="rank-cards" class="rank-cards"></div>
+    <!-- メロン課長の吹き出し（タイトルと同じ形）→ note -->
+    <a class="melon-banner" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="討伐確率はAIがバッチリ分析（noteを開く）">
+      <img class="melon-icon" src="assets/melon-icon.png?v=1" alt="メロン課長">
+      <span class="melon-bubble">討伐確率はAIがバッチリ分析</span>
+    </a>
   </div>
 </section>
 
@@ -55,7 +59,6 @@
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
     <div id="stage-pause" class="stage-pause" hidden></div>
-    <div id="countdown" class="countdown" hidden aria-live="assertive"></div>
     <div class="stage-top"><span id="stage-ask" class="stage-ask"></span><button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button></div>
     <div id="chips" class="chips" hidden></div>
   </div>
@@ -90,15 +93,22 @@
   <div id="result" class="result" hidden>
     <div class="result-box win">
       <div id="result-title" class="result-title"></div>
+      <div id="result-dmg" class="result-dmg"></div>
       <p id="result-text" class="result-text"></p>
       <p id="result-fair" class="result-fair"></p>
       <div id="result-rank" class="result-rank"></div>
-      <div class="result-btns">
-        <button id="btn-next" class="win-btn next" hidden></button>
-        <button id="btn-again" class="win-btn">▶ もういちど</button>
-        <button id="btn-title" class="win-btn">▶ タイトルへ</button>
-      </div>
     </div>
+    <!-- ボタンは結果の枠の外（オレンジ） -->
+    <div class="result-btns">
+      <button id="btn-next" class="orange-btn next" hidden></button>
+      <button id="btn-again" class="orange-btn">▶ もういちど</button>
+      <button id="btn-title" class="orange-btn">▶ タイトルへ</button>
+    </div>
+    <!-- メロン課長の吹き出し（タイトルと同じ形）→ note -->
+    <a class="melon-banner" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="隠しモードが遊べる裏技っす（noteを開く）">
+      <img class="melon-icon" src="assets/melon-icon.png?v=1" alt="メロン課長">
+      <span class="melon-bubble">隠しモードが遊べる裏技っす</span>
+    </a>
   </div>
 
   <!-- 目を手で入力（カメラが使えないとき／?manual） -->
@@ -114,7 +124,7 @@
 <pre id="test-out" hidden></pre>
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
-<script src="battle.js?v=12"></script>
-<script src="app.js?v=17"></script>
+<script src="battle.js?v=13"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

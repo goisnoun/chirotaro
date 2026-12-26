@@ -55,6 +55,8 @@
   // あおおに：あかおにを1回倒すと解放。鬼メタル：あおおにを1回倒すか、タイトルの裏技コマンドで解放。あかおには最初から
   const UNLOCK_KEY = { blue: 'chirotaro.unlock.blue', metal: 'chirotaro.unlock.metal' };
   const isOpen = k => !UNLOCK_KEY[k] || store.get(UNLOCK_KEY[k], false) === true;
+  // 記録：これまでの最高ダメージ（1対戦の合計）と、家来ごとの累計の食べた数（出した目の合計）。対戦が終わるたびに更新
+  const BEST_DMG_KEY = 'chirotaro.best.damage', EATEN_KEY = 'chirotaro.eaten.total';
   const UNLOCK_BY = { blue: 'red', metal: 'blue' }; // { 解放される鬼: 倒す鬼 }
   function unlock(k) { // 解放した（今回はじめて）なら true
     if (isOpen(k)) return false;
@@ -90,11 +92,12 @@
   let auraOn = false;        // ×3がたまっている（桃太郎のオーラ。一斉攻撃に走り出すまで）
   // ステータス行：その周に各キャラが出した目・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
+  let taken = null;          // そのターンに鬼が奪った目 { round, dice }（ターンの表示の横に並べる。ターンが変わったら消える）
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
   const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   function syncRows() { if (S && S.round !== rowsRound) {
     rows = {}; rowsRound = S.round;
-    for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice }; // 休みの人の目（1・2・3）は残る
+    for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice, tame: B.calc(S.rolled[w].dice).value }; // 休みの人の目（1・2・3）と ため（6）は残る。奪われても数値は変えない
   } }
 
   function buildParty() {
@@ -133,7 +136,7 @@
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');
     mark('battle_start', { oni: S.oniKind, oniHp: S.oniHp });
-    auraOn = false; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round;
+    auraOn = false; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round; taken = null;
     talk('', '');
     nextStep();
   }
@@ -144,7 +147,7 @@
   function renderAll(cursorWho) {
     const c = S && B.current(S);
     const who = cursorWho !== undefined ? cursorWho : c && c.who;
-    $('round-tag').textContent = `ターン ${dispRound}`;
+    $('round-tag').innerHTML = `ターン ${dispRound}` + (taken && taken.round === dispRound ? `<span class="rt-taken" aria-label="うばわれた目">${taken.dice.map(die).join('')}</span>` : '');
     setOniHp(dispHp, true);
     setPartyHp(dispParty, true);
     // 番の表示：その人が列から少し左へはみ出す（▼やハイライトの代わり）。鬼は少し前（右）へ出る
@@ -163,9 +166,10 @@
     // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は残っている目と💤。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
+      const tame = r && r.tame != null ? r.tame : ''; // 数値がないときは空（undefined を出さない）
       const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
-        `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : r ? r.tame : ''}</b>` +
+        `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : tame}</b>` +
         `<span class="st-chain">${r && r.chain ? `<i aria-label="チェーン">${CHAIN_ARROW}</i>` : ''}</span></div>`;
     }).join('');
   }
@@ -225,31 +229,10 @@
       pause('⚔️ ももたろうの ごうれいで<br>いっせいこうげき！');
       return setCmd(turnTitle(c), [{ label: 'こうげき', act: partyAttack }]);
     }
-    if (c.who !== B.ORDER[0]) return startCountdown(c); // 2人目（きじ）からはイカサマ防止のタイマー
     pause('🎲 サイコロを ふったら<br>「よみとる」を おしてね');
     setCmd(turnTitle(c), [{ label: 'よみとる', act: beginReading }]);
   }
-  // イカサマ防止のタイマー：番の始めに 3→2→1 を大きく出し、0で自動的に読み取りを始める（その前に「よみとる」を押してもよい）
-  const COUNTDOWN = 3;
-  let cdTimer = 0;
-  function stopCountdown() { clearTimeout(cdTimer); cdTimer = 0; const e = $('countdown'); if (e) e.hidden = true; }
-  function startCountdown(c) {
-    stopCountdown();
-    const gen = S, round = S.round, who = c.who, e = $('countdown');
-    pause('🎲 いますぐ サイコロを ふって！'); $('stage-pause').classList.add('cd'); // 文字は上に寄せ、真ん中に数字
-    setCmd(turnTitle(c), [{ label: 'よみとる', act: () => { stopCountdown(); beginReading(); } }]);
-    mark('countdown', { who, round });
-    const still = () => S === gen && phase === 'wait' && S.round === round && (B.current(S) || {}).who === who;
-    const tick = n => {
-      if (!still()) return stopCountdown();
-      if (n <= 0) { stopCountdown(); return beginReading(); }
-      e.hidden = false; e.textContent = n;
-      e.animate([{ transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-50%) scale(.92)', opacity: 0.9 }], { duration: 1000, easing: 'ease-out', fill: 'forwards' });
-      cdTimer = setTimeout(() => tick(n - 1), 1000);
-    };
-    tick(COUNTDOWN);
-  }
-  function pause(html) { $('stage-pause').hidden = false; $('stage-pause').classList.remove('cd'); $('stage-pause').innerHTML = html; }
+  function pause(html) { $('stage-pause').hidden = false; $('stage-pause').innerHTML = html; }
   function busy(html) { // 演出中：ボタンを消してカメラ枠に一言
     phase = 'busy';
     stopReading();
@@ -271,7 +254,6 @@
   }
   function beginReading() {
     if (phase !== 'wait') return;
-    stopCountdown();
     vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     phase = 'reading';
@@ -572,35 +554,49 @@
     $('oni-img').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: T(320) });
     await Promise.all([anim(ring, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 560).then(() => ring.remove())].concat(ps));
   }
-  // 一斉攻撃：4人全員（ヒフミで休みの家来をのぞく）が鬼のところまで走り、煙の中で袋だたきにして、最後に桃太郎が斬る。level＝倍率（大きいほど煙も長さも大きい）。桃太郎の一撃で onHit（数字とHP）
-  const RUSH = { inu: [0.58, 0.72], kiji: [0.30, 0.00], saru: [0.74, 0.50], momotaro: [0.62, 0.22] }; // 鬼の絵の中での行き先（左右・上下の割合）
+  // 一斉攻撃：家来（ヒフミで休みの家来をのぞく）が鬼のところまで走り、煙の中で袋だたき。そのあいだ桃太郎は上へ飛んで見えなくなり、
+  // 袋だたきが終わったところで真上から落ちてきて最後の一撃。level＝倍率（大きいほど煙も長さも大きい）。桃太郎の一撃で onHit（数字とHP）
+  const RUSH = { inu: [0.58, 0.72], kiji: [0.30, 0.00], saru: [0.74, 0.50], momotaro: [0.55, 0.22] }; // 鬼の絵の中での行き先（左右・上下の割合）
   async function rushFx(onHit, level) {
     mark('anim2_fx', { who: 'party', style: 'brawl' + level });
     const oi = $('oni-img'), orc = rectIn(oi), o = oniBody();
-    const run = B.ORDER.filter(id => !S.asleep[id]).concat(B.HERO.id).map(id => {
+    const all = B.ORDER.filter(id => !S.asleep[id]).concat(B.HERO.id).map(id => {
       const m = document.querySelector(`#party .member[data-id="${id}"] .spr`), r = rectIn(m), g = document.createElement('img');
       g.src = m.src; g.className = 'fx-hero';
       Object.assign(g.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', zIndex: id === B.HERO.id ? 10 : 9 });
       const tx = orc.x + orc.w * RUSH[id][0] - r.x, ty = orc.y + orc.h * RUSH[id][1] - r.y;
-      return { id, m, g, at: (deg, dx) => `translate(${tx + (dx || 0)}px, ${ty}px) rotate(${deg}deg) scale(1.15)` };
+      return { id, m, g, r, tx, ty, at: (deg, dx) => `translate(${tx + (dx || 0)}px, ${ty}px) rotate(${deg}deg) scale(1.15)` };
     });
-    for (const x of run) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
-    if (auraOn) run[run.length - 1].g.classList.add('aura-run'); // オーラは走る桃太郎について行く
+    for (const x of all) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
+    const hero = all[all.length - 1], run = all.slice(0, -1);
+    if (auraOn) hero.g.classList.add('aura-run'); // オーラは桃太郎について行く
     auraOn = false; document.querySelector('#party .member.aura')?.classList.remove('aura');
-    await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })));
-    const hero = run[run.length - 1];
+    // 桃太郎：かがんでから、画面の上へ飛び上がって見えなくなる（家来が走り出すのと同時）
+    const sky = -(hero.r.y + hero.r.h * 1.6), heroX = hero.tx; // 画面の上の外。落ちるときは鬼の真上から
+    const jump = anim(hero.g, [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(0, 6px) scale(1.08, .86)', opacity: 1, offset: 0.25 },
+      { transform: `translate(${heroX * 0.35}px, ${sky * 0.6}px) rotate(-12deg) scale(1)`, opacity: 1, offset: 0.7 }, { transform: `translate(${heroX * 0.5}px, ${sky}px) rotate(-20deg) scale(.9)`, opacity: 0 }], 560, { easing: 'ease-in' });
+    await Promise.all(run.map((x, k) => anim(x.g, [{ transform: 'translate(0,0)' }, { transform: x.at(0, 14) }], 340, { delay: T(k * 60), easing: 'ease-in-out' })).concat(jump));
     await brawlFx(run, o, orc, level);
-    await anim(hero.g, [{ transform: hero.at(0, 14) }, { transform: hero.at(18, 14) }], 180); // ふりかぶる
+    // 真上から落ちてきて、とどめの一撃
+    mark('anim_dive', {});
+    const fall = anim(hero.g, [{ transform: `translate(${heroX}px, ${sky}px) rotate(180deg) scale(1.15)`, opacity: 1 }, { transform: `translate(${heroX}px, ${hero.ty - 30}px) rotate(330deg) scale(1.15)`, opacity: 1, offset: 0.8 },
+      { transform: `translate(${heroX}px, ${hero.ty}px) rotate(360deg) scale(1.15)`, opacity: 1 }], 380, { easing: 'ease-in' });
+    for (let i = 0; i < 3; i++) { // 落ちる軌跡の線
+      const ln = el('fx-fall', orc.x + orc.w * RUSH.momotaro[0] + hero.r.w / 2 + (i - 1) * hero.r.w * 0.28, 0);
+      ln.style.height = Math.max(20, hero.r.y + hero.ty) + 'px';
+      anim(ln, [{ transform: 'scaleY(0)', opacity: .9 }, { transform: 'scaleY(1)', opacity: .9, offset: 0.6 }, { transform: 'scaleY(1)', opacity: 0 }], 460, { delay: T(60 + i * 40), fill: 'both' }).then(() => ln.remove());
+    }
+    await fall;
     const slash = el('fx-slash', o.x + orc.w * 0.05, o.y - orc.h * 0.1);
-    const sl = anim(slash, [{ transform: 'translate(-50%,-50%) rotate(-40deg) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(10deg) scale(1)', opacity: 1, offset: 0.45 },
-      { transform: 'translate(-50%,-50%) rotate(30deg) scale(1.08)', opacity: 0 }], 300).then(() => slash.remove());
-    await anim(hero.g, [{ transform: hero.at(18, 14) }, { transform: hero.at(-38, -6) }], 120, { easing: 'ease-in' });
+    const sl = anim(slash, [{ transform: 'translate(-50%,-50%) rotate(-80deg) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(-50deg) scale(1)', opacity: 1, offset: 0.45 },
+      { transform: 'translate(-50%,-50%) rotate(-35deg) scale(1.08)', opacity: 0 }], 300).then(() => slash.remove());
+    await anim(hero.g, [{ transform: hero.at(0) }, { transform: hero.at(-30, -6) }], 120, { easing: 'ease-in' });
     oi.classList.add('flash');
     const hit = onHit();
     await wait(70); oi.classList.remove('flash');
     await sl;
-    await Promise.all(run.map(x => anim(x.g, [{ transform: x === hero ? x.at(-38, -6) : x.at(0, 14) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 280, { easing: 'ease-in-out' })));
-    for (const x of run) { x.g.remove(); x.m.style.visibility = ''; }
+    await Promise.all(all.map(x => anim(x.g, [{ transform: x === hero ? x.at(-30, -6) : x.at(0, 14) }, { transform: 'translate(0,0) rotate(0) scale(1)' }], 280, { easing: 'ease-in-out' })));
+    for (const x of all) { x.g.remove(); x.m.style.visibility = ''; }
     await hit;
   }
   // ---- 一斉攻撃の煙。アニメのような白い煙のかたまりを canvas に描く ----
@@ -657,33 +653,45 @@
   async function brawlFx(run, o, orc, level) {
     const { ms, size, hits } = BRAWL[level], R = orc.w * 0.46 * size, TAU = Math.PI * 2, cy = o.y + orc.h * 0.08;
     mark('anim_brawl', { level });
-    const LIFE = 620, OUT = 240, base = [], boil = [];
-    for (let i = 0; i < 13; i++) { const a = i * 2.4, d = Math.sqrt(i / 13); base.push({ x: Math.cos(a) * d * 0.72, y: Math.sin(a) * d * 0.5, r: 0.42 - d * 0.08, s: i * 1.9 }); } // 芯
-    for (let i = 0; i < 26; i++) { const a = i * 2.4 + 0.6; boil.push({ a, r: 0.2 + (i * 7 % 10) / 55, off: i / 26 * LIFE }); } // ふちからわき続ける煙
-    const pops = Array.from({ length: 8 + level * 6 }, (_, i) => { // はじけるきびだんご（場所・時刻・跳ね方）
-      const a = i * 2.4 + 0.3, d = 0.25 + (i * 7 % 10) / 22;
-      return { at: 120 + (i / (8 + level * 6)) * (ms - OUT - 300), life: 420 + (i * 37 % 160), x: o.x + Math.cos(a) * d * R * 0.7, y: cy + Math.sin(a) * d * R * 0.45, vx: (i % 2 ? 1 : -1) * (0.25 + (i * 13 % 10) / 25), up: 0.35 + (i * 11 % 10) / 22 };
+    const OUT = 240, rim = [], core = [];
+    // 桃の形（t＝0〜2π。t＝0 が上のとがった先、π が下の丸いところ）。幅・高さは R の割合
+    const peachAt = t => { const top = Math.max(0, Math.cos(t)); return { x: Math.sin(t) * Math.pow(Math.abs(Math.sin(t / 2)), 1.2) * 1.0 + 0.18 * Math.pow(top, 4), y: -Math.cos(t) * 0.85 + 0.05 - 0.12 * Math.pow(top, 6) }; }; // 先は少し右へ曲がる
+    for (let i = 0; i < 40; i++) { // ふちの煙：桃の輪郭にそって並べ、その場でもくもく脈打つ（外へ流さないので形がくずれない）
+      const t = TAU * i / 40, p = peachAt(t), tip = Math.min(t, TAU - t); // 先に近いほど小さく（とがって見えるように）
+      rim.push({ x: p.x * 0.88, y: p.y * 0.88, r: 0.05 + 0.11 * Math.min(1, tip / 1.6), s: i * 1.7 });
+    }
+    for (let i = 0; i < 12; i++) { const a = i * 2.4, d = Math.sqrt(i / 12); core.push({ x: Math.cos(a) * d * 0.5, y: Math.sin(a) * d * 0.45 + 0.18, r: 0.34 - d * 0.1, s: i * 1.9 }); } // 中を埋める煙
+    const tipP = peachAt(0.0001); // 先から下へのびる すじ（桃の割れ目。煙のかげの色で）
+    // はじけるきびだんご：ピンク・白・緑を同じ数ずつ。煙の中からポップコーンのように飛び出し、何度か弾む
+    const NPOP = 3 * (3 + level * 2), DANGO = [['#ff6f9c', '#ffc2d6'], ['#ffffff', '#ffffff'], ['#58c24a', '#b8f09a']]; // 色（本体・光）
+    const pops = Array.from({ length: NPOP }, (_, i) => {
+      const a = i * 2.4 + 0.3, d = 0.15 + (i * 7 % 10) / 18;
+      return { col: DANGO[i % 3], at: 100 + (i / NPOP) * (ms - OUT - 380), life: 560 + (i * 37 % 180), x: o.x + Math.cos(a) * d * R * 0.55, y: cy + Math.sin(a) * d * R * 0.4 + R * 0.1,
+        vx: (i % 2 ? 1 : -1) * (0.35 + (i * 13 % 10) / 18), up: 0.55 + (i * 11 % 10) / 16, spin: (i % 2 ? 1 : -1) * (6 + i % 5) };
     });
     const hit = Array.from({ length: hits }, (_, i) => { // 当たる場所と時刻
       const a = i * 2.4 - 1.1; return { at: 150 + i * (ms - OUT - 330) / (hits - 1), x: o.x + Math.cos(a) * R * 0.72, y: cy + Math.sin(a) * R * 0.5, a };
     });
     const ps = [canvasFx(ms, 9, (c, k, t) => {
-      const grow = easeOut(t / 200), out = Math.max(0, (t - (ms - OUT)) / OUT), g = grow * (1 + out * 0.35);
+      const grow = easeOut(t / 220), out = Math.max(0, (t - (ms - OUT)) / OUT), g = grow * (1 + out * 0.25);
       c.globalAlpha = 1 - out;
-      const list = base.map(b => ({ x: o.x + b.x * R * g + Math.sin(t / 70 + b.s) * 4, y: cy + b.y * R * g + Math.cos(t / 85 + b.s) * 4, r: b.r * R * g * (1 + 0.07 * Math.sin(t / 60 + b.s)) }));
-      for (const b of boil) {
-        const u = ((t + b.off) % LIFE) / LIFE, d = 0.45 + 0.6 * easeOut(u);
-        list.push({ x: o.x + Math.cos(b.a) * d * R * g, y: cy + (Math.sin(b.a) * d * 0.72 - u * 0.16) * R * g, r: b.r * R * g * Math.min(1, u * 4) * (u > 0.65 ? (1 - u) / 0.35 : 1) * 1.25 });
-      }
-      drawSmoke(c, list.sort((p, q) => p.y - q.y)); // 下の煙ほど手前
-      for (const d of pops) { // きびだんご：煙の中からポップコーンのようにはじけて、放物線で飛び跳ねる
+      const wob = (b, k) => 1 + 0.12 * Math.sin(t / 55 + b.s) * k; // もくもく
+      const list = core.map(b => ({ x: o.x + b.x * R * g + Math.sin(t / 70 + b.s) * 3, y: cy + b.y * R * g + Math.cos(t / 85 + b.s) * 3, r: b.r * R * g * wob(b, 0.6) }))
+        .concat(rim.map(b => ({ x: o.x + b.x * R * g, y: cy + b.y * R * g, r: b.r * R * g * wob(b, 1) })));
+      drawSmoke(c, list.sort((p, q) => p.y - q.y), 'pink'); // 下の煙ほど手前
+      c.save(); c.globalAlpha = (1 - out) * 0.7; c.strokeStyle = SMOKE.pink[0]; c.lineWidth = R * g * 0.035; c.lineCap = 'round'; c.beginPath();
+      c.moveTo(o.x + tipP.x * R * g * 0.8, cy + tipP.y * R * g * 0.8); c.quadraticCurveTo(o.x - R * g * 0.3, cy - R * g * 0.1, o.x - R * g * 0.05, cy + R * g * 0.55); c.stroke(); c.restore();
+      for (const d of pops) { // きびだんご：煙の中からはじけて飛び出し、弾みながら小さくなって消える
         const u = (t - d.at) / d.life; if (u < 0 || u > 1) continue;
-        const x = d.x + d.vx * u * R, y = d.y - (Math.sin(Math.PI * Math.min(1, u * 1.25)) * d.up + (u > 0.8 ? -(u - 0.8) * 0.2 : 0)) * R, r = Math.max(3.5, R * 0.085) * (u < 0.1 ? u / 0.1 : 1);
-        c.globalAlpha = (1 - out) * (u > 0.85 ? (1 - u) / 0.15 : 1);
-        c.fillStyle = '#5b4636'; c.beginPath(); c.arc(x, y, r + 2, 0, TAU); c.fill();
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
-        c.fillStyle = '#e9e1d4'; c.beginPath(); c.arc(x + r * 0.2, y + r * 0.25, r * 0.55, 0, TAU); c.fill();
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(x - r * 0.15, y - r * 0.15, r * 0.6, 0, TAU); c.fill();
+        const hop = u < 0.5 ? Math.sin(Math.PI * u / 0.5) : u < 0.8 ? 0.4 * Math.sin(Math.PI * (u - 0.5) / 0.3) : 0.15 * Math.sin(Math.PI * (u - 0.8) / 0.2); // 1回大きく、2回小さく弾む
+        const land = u < 0.5 ? 0 : (u - 0.5) * 0.5, sq = Math.abs(hop) < 0.08 && u > 0.05 ? 0.75 : 1; // 着地でつぶれる
+        const x = d.x + d.vx * Math.min(1, u * 1.3) * R, y = d.y + land * R - hop * d.up * R, r = Math.max(6, R * 0.13) * (u < 0.08 ? 0.4 + u / 0.08 * 0.6 : 1) * (1 - Math.max(0, u - 0.85) * 2);
+        c.save(); c.globalAlpha = (1 - out) * (u > 0.88 ? (1 - u) / 0.12 : 1); c.translate(x, y); c.rotate(u * d.spin); c.scale(1 / sq, sq);
+        c.fillStyle = '#4a2a1e'; c.beginPath(); c.arc(0, 0, r + 2.5, 0, TAU); c.fill(); // 濃いふち（煙の中でも目立つ）
+        c.fillStyle = d.col[0]; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+        if (d.col[0] === '#ffffff') { c.fillStyle = '#e6ddd0'; c.beginPath(); c.arc(r * 0.2, r * 0.25, r * 0.55, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-r * 0.12, -r * 0.12, r * 0.62, 0, TAU); c.fill(); }
+        c.fillStyle = d.col[1]; c.globalAlpha *= 0.9; c.beginPath(); c.arc(-r * 0.35, -r * 0.35, r * 0.28, 0, TAU); c.fill(); // つや
+        c.restore();
       }
       c.globalAlpha = 1 - out;
       for (const h of hit) { // ヒットの光：ぎざぎざの星と、外へ走る筋
@@ -780,7 +788,7 @@
       const d = document.querySelector(`.stat-row[data-id="${p.who}"] .sd[data-i="${p.i}"]`);
       return d ? d.getBoundingClientRect() : { left: mouth.x, top: window.innerHeight, width: 16, height: 16 };
     });
-    for (const p of ev.picks) { rows[p.who].stolen = p.i; }
+    for (const p of ev.picks) rows[p.who] = Object.assign({ dice: S.rolled[p.who].dice, tame: B.calc(S.rolled[p.who].dice).value }, rows[p.who], { stolen: p.i }); // 数値（ため）はそのまま
     renderAll('oni');
     const flights = ev.picks.map((p, k) => {
       const r = starts[k], f = document.createElement('div');
@@ -794,6 +802,9 @@
         { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.2) rotate(320deg)`, opacity: 0 }], 900, { delay: T(k * 160), easing: 'ease-in' }).then(() => f.remove());
     });
     await Promise.all(flights);
+    taken = { round: ev.round, dice: ev.dice }; renderAll('oni'); // ターンの表示の横に、奪った目を並べる
+    const tk = document.querySelector('#round-tag .rt-taken');
+    if (tk) tk.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: T(300), easing: 'ease-out' });
     await anim($('oni-img'), [{ transform: 'scale(1)' }, { transform: 'scale(1.08, .94)' }, { transform: 'scale(1)' }], 260); // ごくん
   }
 
@@ -847,7 +858,12 @@
     // 倒したら次の鬼を解放（逃げられたときは討伐に数えない）
     unlocked = null;
     if (party) for (const k in UNLOCK_BY) if (UNLOCK_BY[k] === S.oniKind && unlock(k)) unlocked = k;
-    mark('finish', { winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, best: Object.assign({}, S.best), unlocked });
+    // 記録の更新（最高ダメージ・累計の食べた数）。newBest は前の記録をこえたとき（はじめての対戦では出さない）
+    const prevBest = +store.get(BEST_DMG_KEY, 0) || 0, tot = store.get(EATEN_KEY, {}) || {};
+    record = { dealt: S.dealt, best: Math.max(prevBest, S.dealt), newBest: prevBest > 0 && S.dealt > prevBest, total: {} };
+    for (const w of B.ORDER) record.total[w] = (+tot[w] || 0) + S.eaten[w];
+    store.set(BEST_DMG_KEY, record.best); store.set(EATEN_KEY, record.total);
+    mark('finish', { winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, dealt: S.dealt, eaten: Object.assign({}, S.eaten), record, unlocked });
     $('stage-pause').hidden = false;
     $('stage-pause').innerHTML = party ? '🎉 しょうり！' : fled ? '💨 にげられた…' : '👹 まけ…';
     $('oni').classList.toggle('defeated', party);
@@ -860,6 +876,7 @@
     setTimeout(() => { if (phase === 'over' && $('result').hidden) showResult(); }, T(1800));
   }
   let unlocked = null; // この試合で解放した鬼
+  let record = null;   // この試合の記録 { dealt, best, newBest, total: { 家来: 累計の食べた数 } }
   // 結果の煽り文句。「イカサマなし」は手入力なしで勝ったときだけ
   function resultCopy(party) {
     if (S.why === 'flee') return `ピンゾロに おどろいて ${oniName()}は 逃げてしまった！<br>勝ちでも 負けでもない…もう一度 さがしだせ！`;
@@ -874,6 +891,7 @@
     $('result').hidden = false;
     $('result').className = 'result ' + (party ? 'win' : fled ? 'flee' : 'lose');
     $('result-title').textContent = party ? 'しょうり！' : fled ? 'にげられた…' : 'まけ…';
+    $('result-dmg').innerHTML = `<div>今回の合計ダメージ <b>${record.dealt}</b></div><div class="best">これまでの最高ダメージ <b>${record.best}</b>${record.newBest && record.dealt > 0 ? '<em>こうしん！</em>' : ''}</div>`;
     const on = oniName();
     const fact = party
       ? (S.why === 'pinzoro' ? 'ピンゾロで いちげきひっさつ！<br>' : '') + `${S.round}ターン目で ${on}に 勝利`
@@ -881,17 +899,18 @@
     const news = unlocked ? `<span class="result-unlock">🔓 ${B.ONI[unlocked].name}に いどめるように なった！</span>` : '';
     $('result-text').innerHTML = `<b class="result-copy">${resultCopy(party)}</b>${news}<small>${fact}</small>`;
     $('result-fair').innerHTML = (practice ? '<em>れんしゅう</em>手で入れた目を つかった試合' : '<em class="real">リアルサイコロ</em>') + `<span>再読み取り ${rereadCount}回</span>`;
-    // ベスト溜め（一斉攻撃に入れた溜めの1ターン最大）の順位。1位がMVP（1度も攻撃していなければMVPなし）
-    $('result-rank').innerHTML = '<div class="rk-head">ベストため</div>' + B.ranking(S).map(x => {
-      const mvp = x.rank === 1 && x.best > 0;
-      return `<div class="rk-row${mvp ? ' mvp' : ''}"><span class="rk-no">${x.rank}い</span><img src="assets/sprites/${x.who}-front-1.png" alt=""><span class="rk-name">${B.nameOf(x.who)}</span>${mvp ? '<em>MVP</em>' : ''}<b>${x.best}</b></div>`;
+    // 食べた数（その試合で出した目の合計）の順位。1位がMVP（同じ数なら複数人）。累計はブラウザに保存した数
+    $('result-rank').innerHTML = '<div class="rk-head"><span>たべた数</span><span>今回</span><span>累計</span></div>' + B.ranking(S).map(x => {
+      const mvp = x.rank === 1 && x.eaten > 0;
+      return `<div class="rk-row${mvp ? ' mvp' : ''}"><span class="rk-no">${x.rank}い</span><img src="assets/sprites/${x.who}-front-1.png" alt=""><span class="rk-name">${B.nameOf(x.who)}${mvp ? ' <em>MVP</em>' : ''}</span>` +
+        `<b class="rk-n">${x.eaten}</b><span class="rk-n total">${record.total[x.who]}</span></div>`;
     }).join('');
     const next = party && S.oniKind === 'red'; // 赤鬼を倒したら青鬼への挑戦を案内
     $('btn-next').hidden = !next;
     if (next) $('btn-next').innerHTML = `▶ ${B.ONI.blue.name}に いどむ<small>討伐確率 ${B.ONI.blue.rate}%</small>`;
     if (AUTO) { // ヘッドレス確認用の出力
       const out = $('test-out');
-      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, practice, rereadCount, unlocked, ranking: B.ranking(S), log: testLog });
+      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, practice, rereadCount, unlocked, dealt: S.dealt, record, ranking: B.ranking(S), log: testLog });
       document.title = 'DONE ' + S.winner;
     }
   }

@@ -7,6 +7,7 @@
   const P = new URLSearchParams(location.search), oni = P.get('oni') || 'red';
   const f = document.getElementById('f'), out = document.getElementById('out'), rec = [], bad = [];
   const list = (P.get('rolls') || '').split(',').filter(Boolean).map(x => x.split('').map(Number));
+  if (P.has('seed')) { localStorage.setItem('chirotaro.eaten.total', '{"inu":100,"kiji":5,"saru":0}'); localStorage.setItem('chirotaro.best.damage', '9999'); } // &seed：前の記録があるときの確認
   f.src = '../index.html?manual&fast';
   const d = () => f.contentDocument, q = s => d().querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(20); } throw new Error('timeout ' + fn); };
@@ -18,6 +19,9 @@
       rec.push([...d().querySelectorAll('.rank-card')].map(c => c.innerText.replace(/\s+/g, ' ').trim()));
       q(`.rank-card[data-oni="${oni}"]`).click();
       const S = f.contentWindow.__chiro.state;
+      // ステータス行・ターン表示に undefined が出ないか、奪った目がターン表示の横に出るかを見張る
+      rec.taken = {}; window.__taken = rec.taken;
+      setInterval(() => { const t = q('#stat-rows').innerText + q('#round-tag').innerText; if (/undefined|NaN/.test(t)) bad.push('表示が壊れた: ' + t.replace(/\s+/g, ' ')); const n = d().querySelectorAll('#round-tag .rt-taken .die').length; if (n) rec.taken[q('#round-tag').innerText.trim()] = [...d().querySelectorAll('#round-tag .rt-taken .die')].map(e => e.getAttribute('aria-label')).join(''); }, 15);
       for (;;) {
         await until(() => (btn('よみとる') && !btn('たべる')) || btn('こうげき') || S.over);
         if (S.over) break;
@@ -36,6 +40,7 @@
         }
         check(d().querySelectorAll('.st-zzz').length, Object.keys(S.asleep).length, 'おやすみの表示');
         const last = S.log[S.log.length - 1], st = S.log[S.log.length - 2];
+        if (last && last.kind === 'counter') check(d().querySelectorAll('#round-tag .rt-taken').length, 0, 'ターンが変わったら奪った目の表示は消える');
         if (last && last.kind === 'counter') check(d().querySelectorAll('.stolen').length, st.picks.filter(p => !S.asleep[p.who]).length, '反撃のあとの奪われた印');
         const now = q('#party .member.now').dataset.id, warn = d().querySelector('.m-reach:not([hidden])');
         check(warn ? warn.parentNode.dataset.id : '', ['inu', 'kiji', 'saru'].every(w => w === now || (S.rolled[w] && S.rolled[w].dice.includes(1))) ? now : '', '赤きびだんごのリーチ表示');
@@ -53,10 +58,11 @@
         await until(() => !btn('たべる'));
       }
       await until(() => !q('#result').hidden);
+      rec.push({ dmg: q('#result-dmg').innerText.replace(/\s+/g, ' '), rank: q('#result-rank').innerText.replace(/\s+/g, ' '), dealt: S.dealt, eaten: S.eaten, btnsOutside: !q('.result-box .result-btns') && !!q('#result > .result-btns'), banner: (q('#result .melon-banner') || {}).href });
       rec.push({ kinds: S.log.filter(e => e.kind === 'rest').length + '回鬼休み', winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, text: q('#result').innerText.replace(/\s+/g, ' '), fair: q('#result-fair').innerText, next: !q('#btn-next').hidden });
       if (!q('#btn-next').hidden && !P.has('keep')) { q('#btn-next').click(); rec.push('つぎ→' + f.contentWindow.__chiro.state.oniKind); }
     } catch (e) { rec.push({ error: String(e) }); }
-    out.textContent = JSON.stringify({ bad, rec });
+    out.textContent = JSON.stringify({ bad, taken: rec.taken, rec });
     document.title = 'DONE';
     new Image().src = '/__report?' + encodeURIComponent(out.textContent);
   };

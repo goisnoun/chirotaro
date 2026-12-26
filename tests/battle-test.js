@@ -86,16 +86,24 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   const s = B.create({}); const e = B.roll(s, [1, 1, 1]);
   eq([e.instant, s.over], [B.PARTY_PINZORO_WINS, B.PARTY_PINZORO_WINS], 'ピンゾロの即勝ちは PARTY_PINZORO_WINS に従う');
 }
-{ // ベスト溜め：攻撃に入れた溜めの1ラウンド最大（累計ではない）。同点は同じ順位
+{ // 食べた数：その対戦で出した目の合計（溜めではない）。同点は同じ順位（MVPも複数）
   const s = B.create({ oniHp: 9999 });
-  rolls(s, [6, 6, 5], [1, 2, 4], [3, 3, 5]); B.attack(s); B.steal(s); B.counter(s); // 22・7・16
-  rolls(s, [2, 2, 3], [6, 6, 5], [3, 3, 4]); B.attack(s); B.steal(s);              // 10・22・14
-  eq(B.ranking(s), [{ who: 'inu', best: 22, rank: 1 }, { who: 'kiji', best: 22, rank: 1 }, { who: 'saru', best: 16, rank: 3 }], 'ベスト溜めの順位');
+  rolls(s, [6, 6, 5], [1, 2, 4], [3, 3, 5]); B.attack(s); B.steal(s); B.counter(s); // 合計 17・7・11
+  rolls(s, [2, 2, 3], [6, 6, 5], [3, 3, 4]); B.attack(s); B.steal(s);              // 合計 7・17・10
+  eq(B.ranking(s), [{ who: 'inu', eaten: 24, rank: 1 }, { who: 'kiji', eaten: 24, rank: 1 }, { who: 'saru', eaten: 21, rank: 3 }], '食べた数の順位');
+  eq(s.dealt, (22 + 7 + 16) * 2 + (10 + 22 + 14) * 2, '与えたダメージの合計（どちらのターンも合計で1つつながって×2）');
 }
-{ // 家来の役：溜めは役の値。チェーンも溜めで比べる
+{ // 食べた数：休みのラウンドは数えない。ゾロ目も目の合計（2・2・2なら6）
+  const s = B.create({ oniHp: 9999 }); rolls(s, [1, 2, 3], [2, 2, 2], [6, 5, 3]); B.attack(s); B.steal(s); B.counter(s);
+  rolls(s, [2, 3, 4], [2, 3, 5]); // 犬は休み
+  eq([s.eaten.inu, s.eaten.kiji, s.eaten.saru], [6, 6 + 9, 14 + 10], '休みの犬は増えない');
+  const p = B.create({ oniHp: 50 }); B.roll(p, [1, 1, 1]); eq([p.dealt, p.eaten.inu], [50, 3], 'ピンゾロの即勝ちは残りHPぶんを与えたダメージに');
+}
+{ // 家来の役：溜めは役の値。チェーンは出目の合計で比べる
   const s = B.create({ oniHp: 9999 }), ev = rolls(s, [6, 5, 4], [2, 2, 2], [3, 3, 5]);
   eq(ev.map(e => [e.yakuId, e.tame]), [['shigoro', 30], ['zorome', 18], ['me', 16]], 'シゴロ30・ゾロ目×3・目あり×2');
-  const t2 = B.create({}); eq(rolls(t2, [6, 6, 4], [4, 4, 4]).map(e => e.chainUp), [false, true], '合計は下がっても溜め20→36ならつながる');
+  const t2 = B.create({}); eq(rolls(t2, [6, 6, 4], [4, 4, 4]).map(e => e.chainUp), [false, false], '溜めが20→36に上がっても、合計16→12ならつながらない');
+  const t3 = B.create({}); eq(rolls(t3, [1, 2, 4], [2, 2, 2], [1, 1, 6]).map(e => e.chainUp), [false, false, true], '2・2・2は合計6で比べる（7→6はつながらず、6→8はつながる）');
 }
 { // シゴロ：そのラウンドの鬼は休み。2人出しても1回分。次のラウンドは動く
   const s = B.create({ oniHp: 9999 }); rolls(s, [6, 5, 4], [1, 5, 6], [4, 5, 6]); B.attack(s);
