@@ -7,15 +7,16 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
 <!-- ===== タイトル ===== -->
 <section id="screen-title" class="screen">
+  <img class="title-shadow" src="assets/oni-metal-silhouette.png?v=1" alt="" aria-hidden="true" draggable="false">
   <div class="title-box">
     <p class="title-sub">リアルサイコロで ガチ勝負！</p>
-    <h1 class="title-logo">チロ太郎</h1>
+    <h1 class="title-logo"><img src="assets/title-logo.png?v=1" alt="鬼すぎチロ太郎 〜共闘無理ゲー〜"></h1>
     <p class="title-copy">イカサマなしの 鬼ゲーを<br>君たちは クリアできるか！？</p>
     <div class="title-art" aria-hidden="true">
       <img class="t-oni red" src="assets/oni/oni-red-flipped.png?v=2" alt="">
@@ -27,6 +28,12 @@
     <button id="btn-start" class="win-btn big">▶ たたかう</button>
     <p class="title-note"><b>3人の 出目を つなげ！</b><br>前の人より ためが 大きいと 2ばい、3ばい！<br>お椀とサイコロ3こを よういしてね</p>
   </div>
+
+  <!-- 2人で遊ぶならチンチロモンスター（別のタブで開く） -->
+  <a class="title-banner" href="https://goisnoun.github.io/dice-battle-v2/" target="_blank" rel="noopener">2人対戦なら<b>チロモン</b><span aria-hidden="true">▶</span></a>
+
+  <!-- 裏技で鬼メタルを解放したときの知らせ -->
+  <div id="unlock" class="unlock" hidden><div class="unlock-box win">🔓 なにかが めざめた…<small>鬼の えらぶ画面を みてみよう</small></div></div>
 
   <!-- 鬼の階級えらび（中身は app.js の openRank が battle.js の ONI から作る） -->
   <div id="rank" class="rank" hidden>
@@ -103,7 +110,7 @@
 <pre id="test-out" hidden></pre>
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
-<script src="battle.js?v=11"></script>
-<script src="app.js?v=15"></script>
+<script src="battle.js?v=12"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

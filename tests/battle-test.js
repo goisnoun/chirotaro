@@ -124,5 +124,22 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   const u = B.create({ oniHp: 9999 }); rolls(u, [1, 2, 3], [1, 2, 3], [1, 2, 3]); B.attack(u);
   eq(B.steal(u).redDango, true, '3人ヒフミは1が3つなので赤きびだんご');
 }
+// 鬼メタル：HP640・1%。ピンゾロは即勝ちではなく逃げて終わり（勝ちでも負けでもない）。赤・青のピンゾロは今までどおり即勝ち
+{
+  const m = B.create({ oni: 'metal' });
+  eq([m.oniHp, B.ONI.metal.rate, B.nameOf('oni', 'metal')], [640, 1, '鬼メタル'], '鬼メタルはHP640・1%');
+  B.roll(m, [2, 3, 5]);
+  const ev = B.roll(m, [1, 1, 1]);
+  eq([ev.flee, ev.instant, m.over, m.winner, m.why, m.oniHp], [true, false, true, 'none', 'flee', 640], '鬼メタルはピンゾロで逃げる（HPはそのまま・勝ち負けなし）');
+  throws(() => B.roll(m, [2, 2, 2]), '逃げたあとは振れない');
+  for (const k of ['red', 'blue']) {
+    const s = B.create({ oni: k }), e = B.roll(s, [1, 1, 1]);
+    eq([e.flee, e.instant, s.winner, s.why, s.oniHp], [false, true, 'party', 'pinzoro', 0], k + 'はピンゾロで即勝ち（今までどおり）');
+  }
+  // 鬼メタルもピンゾロ以外は同じ流れ（攻撃→奪う→反撃）
+  const n = B.create({ oni: 'metal' }); rolls(n, [2, 2, 3], [6, 2, 4], [6, 6, 1]);
+  const a = B.attack(n); eq([a.dmg, n.oniHp], [36 * 3, 640 - 108], '鬼メタルへの一斉攻撃');
+  eq(B.steal(n).kind, 'steal', '鬼メタルも目を奪う'); eq(B.counter(n).kind, 'counter', '鬼メタルも反撃する');
+}
 print(`battle.js: ${pass} OK / ${fail} NG`);
 if (fail) throw new Error('失敗あり');

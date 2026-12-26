@@ -27,6 +27,12 @@
 - ×3がたまると桃太郎にオーラが付く。
 - 一斉攻撃は煙の演出（倍率で長さと大きさが変わる）。×3のときだけ、顔のカットイン・鬼の顔のきのこ雲・特大ダメージ表示が付く。
 - HPは一行で1つだけ。家来が倒れることはない。
+- 鬼メタル戦だけ：家来がピンゾロを出すと即勝ちにならず、鬼メタルが逃げて終わり（勝ちでも負けでもない。討伐に数えない）。
+
+## 段階解放（localStorage に保存）
+- あおおに：あかおにを1回倒すまで鍵つき（`chirotaro.unlock.blue`）。
+- 鬼メタル：あおおにを1回倒すか、タイトル画面で スワイプ 上上下下左右左右 → タップ4回（`chirotaro.unlock.metal`）。解放するまで選択肢に出さない（名前も出さない）。
+- 裏技の判定は rules.js の `KONAMI`（チンチロモンスターのおとなモード用：タップ2回）・`konamiStep`・`swipeDir` と同じ仕組みで、列だけタップ4回にしたものを app.js で別に数える。
 - 家来が自分の3つで1・1・1を出したら一行の即勝ち（仮置き。`PARTY_PINZORO_WINS`）。
 - 試合後に「ベストため」（一斉攻撃に入れた溜めの1ラウンド最大値）の順位を出し、1位がMVP。
 
@@ -37,13 +43,13 @@
 - `battle.js` … 戦いの進行（溜め・チェーン・奪う・一斉攻撃・反撃・勝敗・順位）と役の値。画面に関係しない計算だけ
 - `rules.js` … 役の種類の判定（チンチロモンスターと同じファイル。`yaku` を使う）
 - `vision.js` … サイコロの目の読み取り（チンチロモンスターと同じファイル）
-- `assets/sprites/` 一行16枚、`assets/oni/` 鬼（`oni-blue-flipped.png` は青鬼を左右反転して作ったもの）、`assets/bg/forest.png` 背景（赤鬼・青鬼とも森。見せる位置は style.css の `.field.red, .field.blue` の background-position）、`assets/mock/` 旧モック・演出GIF
+- `assets/sprites/` 一行16枚、`assets/oni/` 鬼（`oni-blue-flipped.png` は青鬼を左右反転して作ったもの）、`assets/oni/oni-metal-transparent.png` 鬼メタル（左右反転しない）、`assets/bg/` 戦闘背景（赤鬼＝`bg-forest-night.jpg` 夜の森、青鬼＝`bg-castle-gate.jpg` 城の入り口、鬼メタル＝`bg-castle-throne.jpg` 城内・玉座。`forest.png` は以前の森で今は未使用）、`assets/title-logo.png` タイトルロゴ、`assets/oni-metal-silhouette.png` タイトル背景の影（見せる位置は style.css の `.field.*` と `.title-shadow`）、`assets/mock/` 旧モック・演出GIF
 
 ## 数値の調整（battle.js の先頭）
-- `ONI` 鬼の階級：HP（赤368／青520）と、画面に出す討伐確率 `rate`（赤30／青10。表示だけで、HPとは連動しない）
+- `ONI` 鬼の階級：HP（赤368／青520／鬼メタル640）と、画面に出す討伐確率 `rate`（赤30／青10／鬼メタル1。表示だけで、HPとは連動しない）。鬼メタルの `pinzoroFlee` でピンゾロ逃走
 - `PARTY_HP = 100` 一行の共有HP ／ `CHAIN_MULT = [1, 2, 3]` チェーンの倍率 ／ `PARTY_PINZORO_WINS` 一行のピンゾロ即勝ち
 - `YAKU_NUM` 役の値（ゾロ目 合計×3・シゴロ30・目あり（ペア＋残り）×2・ヒフミ6）
-- `tests/sim.sh` で実際の討伐確率を試算できる。いまの数値では 赤 約30%・青 約10%（表示どおり）。HPや役の値を変えたら試算し直す
+- `tests/sim.sh` で実際の討伐確率を試算できる。いまの数値では 赤 約30%・青 約10%・鬼メタル 約0.9%（表示どおり）。HPや役の値を変えたら試算し直す
 - 演出の長さは app.js の `YAKU_MS`（0.8秒）/ `YAKU_SPECIAL_MS`（1.5秒）/ `POP_MS`（0.9秒）
 
 ## 動かし方
@@ -53,7 +59,7 @@ cd ~/chirotaro && python3 -m http.server 8000
 ```
 → パソコンのブラウザで http://localhost:8000/ 。スマホ実機は GitHub Pages などの https で開く。
 
-確認用のURLパラメータ：`?oni=blue` / `?oni=red`（階級を固定。選ぶ画面を飛ばす）、`?rank`（すぐ階級えらび）、`?manual`（カメラが使えても「目を入力」を出す）、
+確認用のURLパラメータ：`?oni=red` / `?oni=blue` / `?oni=metal`（階級を固定。選ぶ画面を飛ばす。解放していなくても入れる）、`?rank`（すぐ階級えらび）、`?manual`（カメラが使えても「目を入力」を出す）、
 `?auto=124,235,…&fast`（仲間の目を順に自動入力してボタンも自動で押す。ヘッドレス確認用）
 
 ## テスト
@@ -61,4 +67,5 @@ cd ~/chirotaro && python3 -m http.server 8000
 - `tests/sim.sh` … 討伐確率の試算
 - `tests/run_all.sh` … 目の読み取りの合成画像テスト（チンチロモンスターから引き継ぎ）
 - `tests/play-check.html?oni=red|blue&rolls=234,614,…` … ?manual の画面を本物のボタンで決着まで操作し、画面の数字と計算が合うか調べる（rolls を省くと乱数）
+- `tests/unlock-check.html` … 段階解放・裏技コマンド（マウスのスワイプで）・鬼メタルの逃走・背景の切り替え（localStorage を消して調べ、最後にまた消す）
 - `tests/phone.html`（390×844の枠で表示）、`tests/fx-peek.html`（演出の途中で止めて見る）、`tests/cam-check.html`（偽カメラでの起動確認）

@@ -105,7 +105,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: #0a0716 50% 100% / cover no-repeat; image-rendering: pixelated;
   --m: min(22.5cqh, 21.5cqw);  /* 一行1人の高さ（鬼はこの3.4倍） */
 }
-.field.red, .field.blue { background-image: url(assets/bg/forest.png?v=2); background-position: 50% 24%; image-rendering: auto; } /* 縦長の絵：木の根元が枠の真ん中あたりに来る位置 */
+/* 鬼ごとの背景（どれも縦長 900×1600。枠の幅に合わせ、地面の始まりが枠の真ん中より少し下に来る位置） */
+.field.red, .field.blue, .field.metal { background-position: 50% 35%; image-rendering: auto; }
+.field.red { background-image: url(assets/bg/bg-forest-night.jpg?v=1); }      /* あかおに：夜の森 */
+.field.blue { background-image: url(assets/bg/bg-castle-gate.jpg?v=1); background-position: 50% 20%; }  /* あおおに：城の入り口 */
+.field.metal { background-image: url(assets/bg/bg-castle-throne.jpg?v=1); background-position: 50% 45%; } /* 鬼メタル：城内・玉座 */
 .round-tag { position: absolute; left: 8px; top: 6px; font-size: 13px; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, .5); border: 1px solid #777; z-index: 3; }
 
 .oni { position: absolute; left: 4px; bottom: 3%; width: calc(var(--m) * 3.4 * 0.936); display: flex; flex-direction: column; align-items: center; z-index: 1; }
@@ -278,3 +282,47 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-height: 700px) { .title-logo { font-size: 54px; } .title-art { height: 26dvh; margin-bottom: 8px; } .title-copy { font-size: 17px; }
   .result { padding: 8px 14px; } .result-box { padding: 10px 14px; } .result-title { font-size: 28px; margin-bottom: 2px; } .result-text { font-size: 15px; margin-bottom: 6px; } .rk-row img, .rk-row.mvp img { height: 32px; } .result .win-btn { padding: 8px 12px; margin: 6px 0; } }
 @media (max-width: 345px) { .st-dice .die { width: 21px; height: 21px; } .stat-row { grid-template-columns: 34px 68px 28px 22px; } .party-hp { font-size: 11px; gap: 5px; } .cmd-btn.main { font-size: 17px; } }
+
+/* ===== 仕上げ（12/26）：タイトル・段階解放・鬼メタル ===== */
+/* タイトル：鬼メタルの大きな影（とんがり帽子の先と丸い頭が上の方に見える。うっすら） */
+#screen-title > .title-box { position: relative; z-index: 1; padding-bottom: 64px; }
+.title-shadow { position: absolute; z-index: 0; left: 50%; top: calc(-1 * min(150vw, 780px) * .15); width: min(150vw, 780px); transform: translateX(-50%); pointer-events: none; user-select: none;
+  image-rendering: pixelated; opacity: .75; filter: drop-shadow(0 0 2px rgba(190, 150, 255, .35)) drop-shadow(0 0 22px rgba(150, 90, 255, .3)); }
+/* ロゴは画像（副題「〜共闘無理ゲー〜」も絵に入っている） */
+.title-logo { width: 100%; display: flex; justify-content: center; font-size: 0; -webkit-text-stroke: 0; text-shadow: none; }
+.title-logo img { width: min(100%, 400px); max-height: 23dvh; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
+/* 下のバナー：2人対戦ならチロモン */
+.title-banner { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 10px 12px; border-radius: 8px; color: #fff; text-decoration: none; font-size: 16px; letter-spacing: .04em;
+  background: linear-gradient(90deg, #1d55d8 0 50%, #d8283a 50% 100%); border: 3px solid #fff; box-shadow: 0 0 0 2px #05051a, 0 4px 12px rgba(0, 0, 0, .5); text-shadow: 1px 1px 0 #05051a; }
+.title-banner b { font-size: 19px; color: #ffe14d; margin-left: 2px; }
+.title-banner span { font-size: 12px; margin-left: 6px; }
+.title-banner:active { filter: brightness(1.25); transform: scale(.98); }
+/* 裏技で解放したときの知らせ */
+.unlock { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); pointer-events: none; }
+.unlock-box { padding: 16px 22px; font-size: 20px; text-align: center; line-height: 1.5; }
+.unlock-box small { display: block; font-size: 13px; color: #cfd5ff; }
+/* 階級えらび：3枚（鬼メタル）と鍵つき */
+.rank-cards.three { gap: 7px; }
+.rank-cards.three .rank-card { padding: 8px 3px 10px; }
+.rank-cards.three .rank-card b { font-size: 16px; white-space: nowrap; }
+.rank-cards.three .rank-rate { font-size: 12px; }
+.rank-cards.three .rank-rate em { font-size: 20px; }
+.rank-cards.three .rank-copy { font-size: 11px; }
+.rank-card.metal { border-color: #c9d1dc; background: #262b33; box-shadow: 0 0 18px rgba(220, 230, 255, .45); }
+.rank-card.metal .rank-rate em { color: #fff; text-shadow: 0 0 8px #bfe3ff; }
+.rank-card.locked { border-color: #555a66; background: #1a1b22; box-shadow: none; cursor: default; }
+.rank-card.locked:active { transform: none; filter: none; }
+.rank-card.locked b, .rank-card.locked small { color: #8a8fa0; }
+.rank-card.locked .rank-rate { color: #c9c2e6; }
+.rank-lock { position: relative; width: 100%; display: block; }
+.rank-lock img { filter: brightness(0) opacity(.55); }
+.rank-lock i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: 38px; }
+/* 鬼メタル戦 */
+.oni.metal .oni-plate { color: #e3e8f0; border-color: #c9d1dc; }
+.oni.fled img { opacity: 0; }
+.fly-die.metal { filter: drop-shadow(0 0 6px #d9e4f2) drop-shadow(0 0 2px #fff); }
+.fx-dust { position: absolute; width: 34px; height: 22px; border-radius: 50%; background: radial-gradient(ellipse, rgba(225, 205, 170, .9), rgba(160, 135, 100, 0) 70%); pointer-events: none; }
+.result.flee .result-title { color: #d9e4f2; }
+.result-unlock { display: block; margin: 6px 0 2px; color: #7dff9a; font-size: 15px; }
+@media (max-height: 700px) { .title-logo { font-size: 0; } .title-logo img { max-height: 21dvh; } }

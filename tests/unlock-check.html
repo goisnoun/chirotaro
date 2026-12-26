@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- 確認用：段階解放・裏技コマンド・鬼メタルの逃走。localStorage を消してから順に調べ、結果を下の <pre> に出す（最後に localStorage は消す）
+     1. 最初：あかおにだけ選べる／あおおには鍵つき／鬼メタルは出ない（名前も出ない）
+     2. タイトルでマウスのスワイプ 上上下下左右左右 → タップ2回（おとなモードの列）では解放されない。rules.js の konamiStep はタップ2回で完成のまま
+     3. 同じスワイプ → タップ4回で鬼メタル解放
+     4. あかおにをピンゾロで倒す → あおおに解放。あおおにを倒す → 鬼メタル解放
+     5. 鬼メタル戦でピンゾロ → 逃げて終わり（勝ちでも負けでもない） -->
+<meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
+<script>
+  const f = document.getElementById('f'), out = document.getElementById('out'), res = {};
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const load = src => new Promise(r => { f.onload = () => r(); f.src = src; });
+  const until = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(20); } throw new Error('timeout ' + fn); };
+  const d = () => f.contentDocument, w = () => f.contentWindow;
+  const cards = () => [...d().querySelectorAll('.rank-card')].map(c => ({ oni: c.dataset.oni, locked: c.disabled, text: c.innerText.replace(/\s+/g, ' ').trim() }));
+  async function gesture(dir) { // タイトルの何もないところで、マウスのドラッグ（またはクリック）
+    const el = d().querySelector('.title-copy'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const v = { up: [0, -80], down: [0, 80], left: [-80, 0], right: [80, 0], tap: [0, 0] }[dir];
+    const ev = (type, px, py) => el.dispatchEvent(new (w().MouseEvent)(type, { bubbles: true, clientX: px, clientY: py }));
+    ev('mousedown', x, y); await sleep(40); ev('mouseup', x + v[0], y + v[1]); await sleep(40);
+  }
+  const SW = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right'];
+  (async () => {
+    try {
+      localStorage.clear();
+      await load('../index.html?manual');
+      d().getElementById('btn-start').click();
+      res.first = cards();
+      d().getElementById('btn-title').click(); d().getElementById('rank').hidden = true;
+      // 2. おとなモードの列（タップ2回）
+      const R = w().DiceRules;
+      let p = 0, done = false; for (const x of SW.concat(['tap', 'tap'])) { const r = R.konamiStep(p, x); p = r.progress; done = r.done; }
+      res.adultJudge2taps = done;
+      for (const x of SW.concat(['tap', 'tap'])) await gesture(x);
+      await sleep(300);
+      res.after2taps = w().__chiro.isOpen('metal');
+      await gesture('left'); // 間違えて最初から
+      // 3. タップ4回
+      for (const x of SW.concat(['tap', 'tap', 'tap'])) await gesture(x);
+      res.after3taps = w().__chiro.isOpen('metal');
+      await gesture('tap');
+      res.after4taps = w().__chiro.isOpen('metal');
+      res.unlockShown = !d().getElementById('unlock').hidden;
+      d().getElementById('btn-start').click();
+      res.afterCode = cards();
+      // 4. 勝って解放（裏技の解放は消してから）
+      localStorage.clear();
+      await load('../index.html?oni=red&auto=111&fast');
+      await until(() => d().title.startsWith('DONE'));
+      res.redWin = { winner: w().__chiro.state.winner, news: d().querySelector('.result-unlock') && d().querySelector('.result-unlock').textContent, blue: w().__chiro.isOpen('blue'), metal: w().__chiro.isOpen('metal') };
+      await load('../index.html?manual'); d().getElementById('btn-start').click(); res.afterRed = cards();
+      await load('../index.html?oni=blue&auto=111&fast');
+      await until(() => d().title.startsWith('DONE'));
+      res.blueWin = { winner: w().__chiro.state.winner, news: d().querySelector('.result-unlock') && d().querySelector('.result-unlock').textContent, metal: w().__chiro.isOpen('metal') };
+      await load('../index.html?manual'); d().getElementById('btn-start').click(); res.afterBlue = cards();
+      // 5. 鬼メタル：ピンゾロで逃げる
+      await load('../index.html?oni=metal&auto=234,111&fast');
+      await until(() => d().title.startsWith('DONE'));
+      const S = w().__chiro.state;
+      res.metal = { bg: getComputedStyle(d().getElementById('field')).backgroundImage.replace(/.*\//, ''), img: d().getElementById('oni-img').getAttribute('src'), winner: S.winner, why: S.why, oniHp: S.oniHp,
+        title: d().getElementById('result-title').textContent, text: d().getElementById('result-text').innerText, fled: d().getElementById('oni').classList.contains('fled'),
+        flee: w().__chiro.log.some(e => e.type === 'anim_flee') };
+      // 背景：あおおには森
+      await load('../index.html?oni=blue&manual');
+      d().getElementById('btn-start').click(); await sleep(100);
+      res.blueBg = getComputedStyle(d().getElementById('field')).backgroundImage.replace(/.*\//, '');
+      await load('../index.html?oni=red&manual');
+      d().getElementById('btn-start').click(); await sleep(100);
+      res.redBg = getComputedStyle(d().getElementById('field')).backgroundImage.replace(/.*\//, '');
+      localStorage.clear();
+    } catch (e) { res.error = String(e); }
+    out.textContent = JSON.stringify(res, null, 1);
+    document.title = 'FIN';
+  })();
+</script>

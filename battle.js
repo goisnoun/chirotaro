@@ -11,6 +11,7 @@
  *   ・ヒフミ：出した家来が次のラウンドを1回休み（振らない・攻撃に入らない）。1・2・3の目は休みのラウンドも残り、鬼はそこからも奪える。
  *   ・チェーン：溜めが、直前に振った人より大きければ1つつながる（最大2つ）。
  *   ・HPは一行で共有。家来が倒れることはない。
+ *   ・鬼メタル戦だけ：家来がピンゾロを出すと、即勝ちではなく鬼メタルが逃げて終わり（winner 'none'・why 'flee'。討伐には数えない）。
  */
 (function (root) {
   'use strict';
@@ -18,7 +19,8 @@
   /* ===== 数値（ここを変えるだけで反映される） ===== */
   const ONI = {                // 鬼の階級。行動は同じで、HP と画面に出す討伐確率だけ違う
     red: { id: 'oni', name: 'あかおに', hp: 368, rate: 30 },
-    blue: { id: 'oni', name: 'あおおに', hp: 520, rate: 10 }
+    blue: { id: 'oni', name: 'あおおに', hp: 520, rate: 10 },
+    metal: { id: 'oni', name: '鬼メタル', hp: 640, rate: 1, pinzoroFlee: true } // 解放するまで選べない。家来のピンゾロで逃げる（勝ちでも負けでもない）
   };
   const PARTY_HP = 100;        // 一行の共有HP
   const CHAIN_MULT = [1, 2, 3]; // チェーン 0・1・2 の倍率
@@ -123,8 +125,9 @@
     if (chainUp) s.chain++;
     s.prevTame = tame;
     s.rolled[who] = { dice: dice.slice(), yaku: c.yaku, tame, stolen: null };
-    const pinzoro = id === 'pinzoro';
-    const ev = { kind: 'roll', who, round: s.round, dice: dice.slice(), sum: c.sum, tame, yaku: c.yaku, yakuId: id, special: SPECIAL.includes(id), chainUp, chain: s.chain, mult: multOf(s), instant: pinzoro && PARTY_PINZORO_WINS };
+    const pinzoro = id === 'pinzoro', flee = pinzoro && !!ONI[s.oniKind].pinzoroFlee;
+    const ev = { kind: 'roll', who, round: s.round, dice: dice.slice(), sum: c.sum, tame, yaku: c.yaku, yakuId: id, special: SPECIAL.includes(id), chainUp, chain: s.chain, mult: multOf(s), instant: pinzoro && PARTY_PINZORO_WINS && !flee, flee };
+    if (flee) { end(s, 'none', 'flee'); return done(s, ev); }
     if (ev.instant) { s.oniHp = 0; end(s, 'party', 'pinzoro'); return done(s, ev); }
     if (id === 'shigoro') s.oniRest = true;
     if (id === 'hifumi') s.sleepNext[who] = true;
