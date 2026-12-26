@@ -178,11 +178,19 @@
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
       const num = r && r.tame != null ? `<span class="st-eq">=</span><span class="st-n">${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-to">→</span><span class="st-n tame">${r.tame}</span>` : ''; // 「出目の合計（チェーンはこれで比べる）→ ため」。数値がないときは空（undefined を出さない）
-      const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
+      const yk = r ? yakuDice(r.dice) : [];
+      const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}${yk[i] ? ' yk' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
         `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : num}</b>` +
         `<span class="st-chain">${r && r.chain ? `<i aria-label="チェーン">${CHAIN_ARROW}</i>` : ''}</span></div>`;
     }).join('');
+  }
+  // 役になっている目（薄いオーラを付ける）：ゾロ目・シゴロ・ヒフミ・ピンゾロは3つとも、目ありはペアの2つ、役なしはなし
+  function yakuDice(dice) {
+    const y = B.calc(dice).yaku;
+    if (y.id === 'none') return [false, false, false];
+    if (y.id === 'me') return dice.map(v => v === y.pair);
+    return [true, true, true];
   }
   function setBar(numId, fillId, v, max, instant) {
     v = Math.max(0, v);

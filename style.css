@@ -505,3 +505,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 345px) { .stat-row { grid-template-columns: 28px 66px minmax(0, 1fr) 16px; } .st-name { font-size: 13px; } .st-chain svg { width: 16px; height: 18px; } }
 @media (max-width: 375px) { .stat-row { grid-template-columns: 30px 74px minmax(0, 1fr) 17px; } .st-dice .die { width: 24px; height: 24px; } .st-to { font-size: 11px; } .st-chain svg { width: 16px; height: 18px; } }
 @media (max-width: 345px) { .stat-row { grid-template-columns: 26px 61px minmax(0, 1fr) 14px; column-gap: 1px; } .st-dice .die { width: 19px; height: 19px; } .st-name { font-size: 12px; } .st-eq { font-size: 13px; } .st-n { font-size: 14px; } .st-n.tame { font-size: 15px; } .st-chain svg { width: 14px; height: 16px; } }
+/* 役になっている目だけ、薄い金色のオーラ（何で → の数字になったか分かるように） */
+.st-dice .sd.yk .die { box-shadow: 0 0 0 1.5px rgba(255, 226, 120, .9), 0 0 7px 2px rgba(255, 200, 60, .75); animation: yk-glow 1.4s ease-in-out infinite alternate; }
+@keyframes yk-glow { from { box-shadow: 0 0 0 1.5px rgba(255, 226, 120, .75), 0 0 5px 1px rgba(255, 200, 60, .55); } to { box-shadow: 0 0 0 1.5px rgba(255, 236, 150, 1), 0 0 9px 3px rgba(255, 200, 60, .85); } }
+@media (prefers-reduced-motion: reduce) { .st-dice .sd.yk .die { animation: none; } }
+.st-dice .sd.yk .die { box-shadow: 0 0 5px 1px rgba(255, 220, 90, .85), 0 0 11px 3px rgba(255, 170, 40, .45); animation: yk-glow2 1.4s ease-in-out infinite alternate; }
+@keyframes yk-glow2 { from { box-shadow: 0 0 4px 1px rgba(255, 220, 90, .7), 0 0 8px 2px rgba(255, 170, 40, .3); } to { box-shadow: 0 0 6px 2px rgba(255, 228, 110, .95), 0 0 13px 4px rgba(255, 170, 40, .55); } }
