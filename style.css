@@ -392,3 +392,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fx-hero.aura-soft-run { filter: drop-shadow(0 0 3px rgba(255, 246, 176, .95)) drop-shadow(0 0 9px rgba(255, 200, 60, .75)); }
 @keyframes aura-soft { from { filter: drop-shadow(0 0 2px rgba(255, 246, 176, .85)) drop-shadow(0 0 6px rgba(255, 200, 60, .55)); } to { filter: drop-shadow(0 0 4px rgba(255, 246, 176, 1)) drop-shadow(0 0 11px rgba(255, 200, 60, .85)); } }
 @media (prefers-reduced-motion: reduce) { .member.aura-soft .spr { animation: none; } }
+/* バトル画面の下：左に一行のHP・ステータス、右に「よみとる」などのボタン（右手の親指で押しやすく） */
+.bottom { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); }
+#stat { order: 1; } #cmd { order: 2; }
+/* 鬼のHPの枠を、下の一行の枠と同じ幅・同じ左端に。HPバーも同じ長さ・同じ位置にして、どちらが少ないか比べやすく */
+.oni-plate { align-self: flex-start; width: calc((100cqw - 6px) * .65); margin-left: -4px; padding: 3px 8px; border-width: 3px; transition: transform .25s ease-out; }
+.oni.now .oni-plate { transform: translateX(-10px); } /* 鬼の番に鬼が前へ出ても、枠は動かさない */
+.oni-plate .hpbar, .party-hp .hpbar { flex: 0 0 30%; margin-left: auto; }
+.party-hp { gap: 6px; } .party-hp b { font-size: 17px; }
+@media (max-width: 375px) { .oni-plate, .party-hp { font-size: 12px; } .party-hp b { font-size: 16px; } .oni-plate .hpbar, .party-hp .hpbar { flex-basis: 28%; } }
