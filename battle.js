@@ -11,6 +11,8 @@
  *   ・ヒフミ：出した家来が次のラウンドを1回休み（振らない・攻撃に入らない）。1・2・3の目は休みのラウンドも残り、鬼はそこからも奪える。
  *   ・チェーン：出目の合計（3つの目の和）が、直前に振った人の合計より大きければ1つつながる（最大2つ）。溜めでは比べない（2・2・2は溜め18、比べるのは合計6）。
  *   ・HPは一行で共有。家来が倒れることはない。
+ *   ・奪い返し：前のラウンドに鬼が奪った目（反撃の役）とまったく同じ目（並びは問わない）を家来の誰かが出したら、その役の値だけ共有HPが回復（上限まで・1ラウンド1回）。鬼が休んだラウンドの次は対象なし。
+ *   ・鬼が奪った目でシゴロ（4・5・6）を作ったら、いぬが次のラウンドを1回休み（ヒフミの休みと同じ扱い）。
  *   ・記録：鬼に与えたダメージの合計（dealt）と、家来ごとの食べた数＝出した目の合計（eaten。休みのラウンドは数えない）。MVPは食べた数の一番多い家来。
  *   ・鬼メタル戦だけ：家来がピンゾロを出すと、即勝ちではなく鬼メタルが逃げて終わり（winner 'none'・why 'flee'。討伐には数えない）。
  */
@@ -19,11 +21,12 @@
 
   /* ===== 数値（ここを変えるだけで反映される） ===== */
   const ONI = {                // 鬼の階級。行動は同じで、HP と画面に出す討伐確率だけ違う
-    red: { id: 'oni', name: 'あかおに', hp: 368, rate: 30 },
-    blue: { id: 'oni', name: 'あおおに', hp: 520, rate: 10 },
-    metal: { id: 'oni', name: '鬼メタル', hp: 640, rate: 1, pinzoroFlee: true } // 解放するまで選べない。家来のピンゾロで逃げる（勝ちでも負けでもない）
+    red: { id: 'oni', name: 'あかおに', hp: 350, rate: 30 },
+    blue: { id: 'oni', name: 'あおおに', hp: 500, rate: 10 },
+    metal: { id: 'oni', name: '鬼メタル', hp: 650, rate: 1, pinzoroFlee: true } // 解放するまで選べない。家来のピンゾロで逃げる（勝ちでも負けでもない）
   };
   const PARTY_HP = 100;        // 一行の共有HP
+  const ONI_SHIGORO_SLEEPS = 'inu'; // 鬼が奪った目でシゴロを作ったら、次のラウンドを休む家来
   const CHAIN_MULT = [1, 2, 3]; // チェーン 0・1・2 の倍率
   const PARTY_PINZORO_WINS = true; // 【仮置き】家来が自分の3つで 1・1・1 を出したら一行の即勝ち。false にすると普通の溜めとして続く
   const RED_DANGO = 1;         // 赤きびだんごの目
@@ -45,6 +48,7 @@
   const nameOf = (id, kind) => id === 'oni' ? ONI[kindOf(kind)].name : ([HERO].concat(PARTY).find(p => p.id === id) || {}).name || id;
   const SPECIAL = ['pinzoro', 'zorome', 'shigoro']; // 役名ウィンドウを長く出す役
   const sumOf = d => d.reduce((a, b) => a + b, 0);
+  const sameDice = (a, b) => a.slice().sort().join() === b.slice().sort().join(); // 並びは問わない
 
   // 目の役と値。{ yaku, sum, value }
   function calc(dice) {
@@ -83,6 +87,7 @@
       chain: 0, prevSum: null,     // チェーンは出目の合計で比べる
       asleep: {}, sleepNext: {}, // このラウンド／次のラウンドを休む家来 { who: true }（ヒフミ）
       oniRest: false,            // このラウンド鬼が休む（シゴロ）
+      revenge: null, revengeNext: null, // 奪い返しの対象 { dice（並べた目）, value（役の値）, used（このラウンドに回復した） }。前のラウンドの反撃で決まる
       over: false, winner: null, why: null, log: []
     };
     for (const p of PARTY) s.eaten[p.id] = 0;
@@ -115,7 +120,8 @@
     const kept = {}; // 休む人の目（1・2・3）は残す
     for (const w of ORDER) if (s.sleepNext[w]) kept[w] = Object.assign({}, s.rolled[w], { tame: 0, stolen: null });
     s.round++; s.phase = 'roll'; s.idx = 0; s.rolled = kept; s.chain = 0; s.prevSum = null; s.oniRest = false;
-    s.asleep = s.sleepNext; s.sleepNext = {}; // 3人とも休みにはならない（全員ヒフミなら1が3つで、先に赤きびだんごの負け）
+    s.revenge = s.revengeNext; s.revengeNext = null; // 鬼が休んだラウンド（反撃なし）の次は対象なし
+    s.asleep = s.sleepNext; s.sleepNext = {}; // 3人とも休みにはならない（全員ヒフミなら1が3つで、先に赤きびだんごの負け。鬼のシゴロのときは3人とも4〜6を出していて、ヒフミの休みは重ならない）
     skipSleepers(s);
   }
 
@@ -130,6 +136,12 @@
     s.rolled[who] = { dice: dice.slice(), yaku: c.yaku, tame, stolen: null };
     const pinzoro = id === 'pinzoro', flee = pinzoro && !!ONI[s.oniKind].pinzoroFlee;
     const ev = { kind: 'roll', who, round: s.round, dice: dice.slice(), sum: c.sum, tame, yaku: c.yaku, yakuId: id, special: SPECIAL.includes(id), chainUp, chain: s.chain, mult: multOf(s), instant: pinzoro && PARTY_PINZORO_WINS && !flee, flee };
+    const rv = s.revenge; // 奪い返し：前のラウンドに奪われた目と同じ目なら、その役の値だけ回復（1ラウンド1回）
+    if (rv && !rv.used && sameDice(dice, rv.dice)) {
+      rv.used = true;
+      const from = s.hp; s.hp = Math.min(s.hpMax, from + rv.value);
+      ev.revenge = { dice: rv.dice.slice(), value: rv.value, from, to: s.hp };
+    }
     if (flee) { end(s, 'none', 'flee'); return done(s, ev); }
     if (ev.instant) { s.dealt += s.oniHp; s.oniHp = 0; end(s, 'party', 'pinzoro'); return done(s, ev); }
     if (id === 'shigoro') s.oniRest = true;
@@ -183,6 +195,8 @@
     s.hp = Math.max(0, from - r.value);
     const ev = { kind: 'counter', who: 'oni', round: s.round, dice, yaku: r.yaku, yakuId: r.yaku.id, special: SPECIAL.includes(r.yaku.id), value: r.value, from, to: s.hp };
     if (s.hp <= 0) { end(s, 'oni', 'wipe'); return done(s, ev); }
+    s.revengeNext = { dice: dice.slice(), value: r.value, used: false }; // 次のラウンドに同じ目を出せば奪い返し
+    if (r.yaku.id === 'shigoro') { s.sleepNext[ONI_SHIGORO_SLEEPS] = true; ev.sleeps = ONI_SHIGORO_SLEEPS; } // 鬼のシゴロ：いぬが次のラウンドを休む
     nextRound(s);
     return done(s, ev);
   }
@@ -194,6 +208,6 @@
     return list;
   }
 
-  root.ChiroBattle = { ONI, PARTY_HP, CHAIN_MULT, PARTY_PINZORO_WINS, RED_DANGO, YAKU_NUM, HERO, PARTY, ORDER, SPECIAL,
+  root.ChiroBattle = { ONI, PARTY_HP, ONI_SHIGORO_SLEEPS, sameDice, CHAIN_MULT, PARTY_PINZORO_WINS, RED_DANGO, YAKU_NUM, HERO, PARTY, ORDER, SPECIAL,
     nameOf, kindOf, sumOf, calc, stealPicks, create, current, multOf, reach, roll, steal, attack, rest, counter, ranking };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -90,14 +90,14 @@
   let phase = 'off';         // wait（振るのを待つ）／reading（読み取り）／busy（演出中）／over
   let dispHp = 0;            // 画面に出している鬼のHP
   let auraOn = false;        // ×3がたまっている（桃太郎のオーラ。一斉攻撃に走り出すまで）
-  // ステータス行：その周に各キャラが出した目・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
+  // ステータス行：その周に各キャラが出した目・出目の合計・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, sum, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
   let taken = null;          // そのターンに鬼が奪った目 { round, dice }（ターンの表示の横に並べる。ターンが変わったら消える）
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
   const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   function syncRows() { if (S && S.round !== rowsRound) {
     rows = {}; rowsRound = S.round;
-    for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice, tame: B.calc(S.rolled[w].dice).value }; // 休みの人の目（1・2・3）と ため（6）は残る。奪われても数値は変えない
+    for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice, sum: B.sumOf(S.rolled[w].dice), tame: B.calc(S.rolled[w].dice).value }; // 休みの人の目（1・2・3）と ため（6）は残る。奪われても数値は変えない
   } }
 
   function buildParty() {
@@ -166,10 +166,10 @@
     // ステータス行（家来3人）：「いぬ　⚀⚁⚂　12（溜め）　⇧」。休みの人は残っている目と💤。HPはその上に共有の1本だけ（目はその周のあいだ残す。鬼に奪われた目は印つき）
     $('stat-rows').innerHTML = B.PARTY.map(p => {
       const zzz = isAsleep(p.id), r = zzz && rowsRound !== S.round ? { dice: S.rolled[p.id].dice } : rows[p.id];
-      const tame = r && r.tame != null ? r.tame : ''; // 数値がないときは空（undefined を出さない）
+      const num = r && r.tame != null ? `<span class="st-n"><i>ごうけい</i>${r.sum != null ? r.sum : B.sumOf(r.dice)}</span><span class="st-n tame"><i>ため</i>${r.tame}</span>` : ''; // 出目の合計（チェーンはこれで比べる）と ため。数値がないときは空（undefined を出さない）
       const dice = r ? r.dice.map((v, i) => `<span class="sd${r.stolen === i ? ' stolen' : ''}" data-i="${i}">${die(v)}</span>`).join('') : '';
       return `<div class="stat-row" data-id="${p.id}"><span class="st-name">${p.name}</span>` +
-        `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : tame}</b>` +
+        `<span class="st-dice">${dice}</span><b class="st-sum">${zzz ? '<span class="st-zzz" role="img" aria-label="おやすみ">💤</span>' : num}</b>` +
         `<span class="st-chain">${r && r.chain ? `<i aria-label="チェーン">${CHAIN_ARROW}</i>` : ''}</span></div>`;
     }).join('');
   }
@@ -285,7 +285,7 @@
       guide(`<span class="ask-dice">${vals.map(die).join('')}</span> を よみとった！`);
       { // 読み取った目をその人の行へ（チェーンは攻撃したときに付く）。新しい周の最初の目で、前の周の行（奪われた印も）を消す
         if (!rowBackup) { syncRows(); rowBackup = { who: c.who, row: rows[c.who] }; }
-        rows[c.who] = Object.assign({}, rows[c.who], { dice: vals, tame: B.calc(vals).value });
+        rows[c.who] = Object.assign({}, rows[c.who], { dice: vals, sum: B.sumOf(vals), tame: B.calc(vals).value });
         renderAll();
       }
       $('chips').hidden = true;
@@ -412,9 +412,26 @@
       await yakuWindow(ev.yakuId === 'me' ? '目あり！' : ev.yaku.name + '！', ev.special);
     }
     await gulpFx(ev.who, ev.tame);
+    if (ev.revenge) await revengeFx(ev);
     if (ev.yakuId === 'shigoro') await pop('⚡おに 1かい やすみ', 'note');
     if (ev.yakuId === 'hifumi') { const m = rectIn(document.querySelector(`#party .member[data-id="${ev.who}"] .spr`)); await pop('💤つぎは おやすみ', 'note', 0, { x: m.x - m.w, y: m.cy }); }
     nextStep();
+  }
+  // 奪い返し：前のターンに奪われた目と同じ目を出した → その役の値だけ一行のHPが回復
+  async function revengeFx(ev) {
+    const rv = ev.revenge;
+    mark('revenge', { who: ev.who, dice: rv.dice, value: rv.value, from: rv.from, to: rv.to });
+    talk('うばいかえし！', `<span class="talk-dice">${rv.dice.map(die).join('')}</span>を とりかえして HP ${rv.value} かいふく`);
+    await yakuWindow('うばいかえし！', true, rv.dice);
+    const sprs = [...document.querySelectorAll('#party .spr')], ps = [];
+    for (const m of sprs) {
+      const r = rectIn(m), ring = el('fx-ring heal', r.cx, r.cy);
+      ps.push(anim(ring, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0 }], 520).then(() => ring.remove()));
+    }
+    const p = rectIn($('party'));
+    ps.push(pop('+' + rv.value, 'heal', 0, { x: p.x - p.w * 0.6, y: p.cy }));
+    setPartyHp(rv.to);
+    await Promise.all(ps);
   }
   function tameNote(ev) {
     const [a, b, c] = ev.dice;
@@ -471,13 +488,17 @@
   async function oniCounter() {
     busy(`👹 ${oniName()}の はんげき！`);
     const ev = B.counter(S);
-    mark('event', { who: 'oni', kind: ev.kind, round: ev.round, dice: ev.dice, yaku: ev.yaku.name, value: ev.value, from: ev.from, to: ev.to });
+    mark('event', { who: 'oni', kind: ev.kind, round: ev.round, dice: ev.dice, yaku: ev.yaku.name, value: ev.value, from: ev.from, to: ev.to, sleeps: ev.sleeps });
     renderAll('oni');
     const isYaku = ev.yakuId !== 'none';
     if (isYaku) talk(ev.yaku.name, '');               // 役が出たときだけ：役名 → 結果
     await yakuWindow(ev.yaku.name, ev.special, ev.dice);
     await sweepFx(ev);
-    if (isYaku) talk(ev.yaku.name, `ぜんたいに ${ev.value} ダメージ`);
+    if (isYaku) talk(ev.yaku.name, `ぜんたいに ${ev.value} ダメージ` + (ev.sleeps ? `・${B.nameOf(ev.sleeps)}は つぎの ターン おやすみ` : ''));
+    if (ev.sleeps) { // 鬼のシゴロ：いぬが次のターン休み
+      const m = rectIn(document.querySelector(`#party .member[data-id="${ev.sleeps}"] .spr`));
+      await pop('💤つぎは おやすみ', 'note', 0, { x: m.x - m.w, y: m.cy });
+    }
     nextStep();
   }
 
@@ -772,7 +793,7 @@
   function pop(text, kind, k, at) {
     mark('anim3_pop', { text: String(text), kind });
     const o = at || oniBody(), dx = k ? ((k % 2 ? -1 : 1) * 28 * Math.ceil(k / 2)) : 0, dy = k ? -18 * k : 0;
-    const p = el('fx-pop' + (kind === 'note' ? ' note' : ''), o.x + dx, o.y + dy, String(text));
+    const p = el('fx-pop' + (kind === 'note' || kind === 'heal' ? ' ' + kind : ''), o.x + dx, o.y + dy, String(text));
     return anim(p, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.35)', opacity: 1, offset: 0.18 },
       { transform: 'translate(-50%,-50%) scale(.95)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.4 },
       { transform: 'translate(-50%, calc(-50% - 22px)) scale(1)', opacity: 1, offset: 0.78 }, { transform: 'translate(-50%, calc(-50% - 34px)) scale(1)', opacity: 0 }], POP_MS, { easing: 'linear' }).then(() => p.remove());
@@ -788,7 +809,7 @@
       const d = document.querySelector(`.stat-row[data-id="${p.who}"] .sd[data-i="${p.i}"]`);
       return d ? d.getBoundingClientRect() : { left: mouth.x, top: window.innerHeight, width: 16, height: 16 };
     });
-    for (const p of ev.picks) rows[p.who] = Object.assign({ dice: S.rolled[p.who].dice, tame: B.calc(S.rolled[p.who].dice).value }, rows[p.who], { stolen: p.i }); // 数値（ため）はそのまま
+    for (const p of ev.picks) rows[p.who] = Object.assign({ dice: S.rolled[p.who].dice, sum: B.sumOf(S.rolled[p.who].dice), tame: B.calc(S.rolled[p.who].dice).value }, rows[p.who], { stolen: p.i }); // 数値（ため）はそのまま
     renderAll('oni');
     const flights = ev.picks.map((p, k) => {
       const r = starts[k], f = document.createElement('div');

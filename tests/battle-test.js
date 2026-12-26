@@ -30,7 +30,7 @@ eq(took([3, 4, 1], [3, 5, 1], [3, 6, 2]), [4, 5, 6], 'ゾロ目27より高いシ
 eq(took([1, 6, 2], [1, 6, 3], [5, 3, 2]), [6, 6, 5], '1が2つあっても（6＋5）×2の目あり');
 
 // 初期値
-eq(['red', 'blue'].map(k => { const s = B.create({ oni: k }); return [s.oniHp, B.ONI[k].rate]; }), [[368, 30], [520, 10]], '赤368・30%／青520・10%');
+eq(['red', 'blue'].map(k => { const s = B.create({ oni: k }); return [s.oniHp, B.ONI[k].rate]; }), [[350, 30], [500, 10]], '赤350・30%／青500・10%');
 eq(B.create({}).hp, 100, '一行の共有HPは100');
 
 // 1ラウンド通し：ダメージは3人の溜め×倍率、奪うのは攻撃のあと、反撃は共有HPへ
@@ -41,7 +41,7 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   eq([s.chain, B.multOf(s), B.current(s)], [2, 3, { who: 'momotaro', kind: 'attack' }], '2つつながって×3、次は桃太郎の号令');
   throws(() => B.steal(s), '攻撃の前には奪えない');
   let e = B.attack(s);
-  eq([e.charge, e.mult, e.dmg, e.to], [36, 3, 108, 260], '(10+12+14)×3＝108');
+  eq([e.charge, e.mult, e.dmg, e.to], [36, 3, 108, 242], '(10+12+14)×3＝108');
   eq(B.current(s), { who: 'oni', kind: 'steal' }, '攻撃のあとで鬼が奪う');
   e = B.steal(s);
   eq([e.dice, e.redDango], [[3, 6, 6], false], '奪う目');
@@ -63,7 +63,7 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
 { // 赤きびだんご
   const s = B.create({}); rolls(s, [1, 6, 6], [2, 1, 5], [1, 1, 3]); B.attack(s);
   const e = B.steal(s);
-  eq([e.redDango, s.over, s.winner, s.why, s.oniHp], [true, true, 'oni', 'reddango', 368 - (14 + 8 + 8)], '3人とも1なら即負け');
+  eq([e.redDango, s.over, s.winner, s.why, s.oniHp], [true, true, 'oni', 'reddango', 350 - (14 + 8 + 8)], '3人とも1なら即負け');
   throws(() => B.counter(s), '即負けのあとは反撃しない');
 }
 { // 反撃は必ず3つの役。HPが残り少なくても次のラウンドは3人とも振って、3人から奪う
@@ -88,10 +88,11 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
 }
 { // 食べた数：その対戦で出した目の合計（溜めではない）。同点は同じ順位（MVPも複数）
   const s = B.create({ oniHp: 9999 });
-  rolls(s, [6, 6, 5], [1, 2, 4], [3, 3, 5]); B.attack(s); B.steal(s); B.counter(s); // 合計 17・7・11
+  rolls(s, [6, 6, 5], [1, 2, 2], [3, 3, 5]); B.attack(s); B.steal(s); B.counter(s); // 合計 17・5・11
   rolls(s, [2, 2, 3], [6, 6, 5], [3, 3, 4]); B.attack(s); B.steal(s);              // 合計 7・17・10
-  eq(B.ranking(s), [{ who: 'inu', eaten: 24, rank: 1 }, { who: 'kiji', eaten: 24, rank: 1 }, { who: 'saru', eaten: 21, rank: 3 }], '食べた数の順位');
-  eq(s.dealt, (22 + 7 + 16) * 2 + (10 + 22 + 14) * 2, '与えたダメージの合計（どちらのターンも合計で1つつながって×2）');
+  eq(B.ranking(s), [{ who: 'inu', eaten: 24, rank: 1 }, { who: 'kiji', eaten: 22, rank: 2 }, { who: 'saru', eaten: 21, rank: 3 }], '食べた数の順位');
+  const tie = B.create({}); tie.eaten = { inu: 9, kiji: 9, saru: 3 }; eq(B.ranking(tie).map(x => x.rank), [1, 1, 3], '同点は同じ順位（MVPも複数）');
+  eq(s.dealt, (22 + 6 + 16) * 2 + (10 + 22 + 14) * 2, '与えたダメージの合計（どちらのターンも合計で1つつながって×2）');
 }
 { // 食べた数：休みのラウンドは数えない。ゾロ目も目の合計（2・2・2なら6）
   const s = B.create({ oniHp: 9999 }); rolls(s, [1, 2, 3], [2, 2, 2], [6, 5, 3]); B.attack(s); B.steal(s); B.counter(s);
@@ -132,21 +133,46 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   const u = B.create({ oniHp: 9999 }); rolls(u, [1, 2, 3], [1, 2, 3], [1, 2, 3]); B.attack(u);
   eq(B.steal(u).redDango, true, '3人ヒフミは1が3つなので赤きびだんご');
 }
-// 鬼メタル：HP640・1%。ピンゾロは即勝ちではなく逃げて終わり（勝ちでも負けでもない）。赤・青のピンゾロは今までどおり即勝ち
+// 鬼メタル：HP650・1%。ピンゾロは即勝ちではなく逃げて終わり（勝ちでも負けでもない）。赤・青のピンゾロは今までどおり即勝ち
 {
   const m = B.create({ oni: 'metal' });
-  eq([m.oniHp, B.ONI.metal.rate, B.nameOf('oni', 'metal')], [640, 1, '鬼メタル'], '鬼メタルはHP640・1%');
+  eq([m.oniHp, B.ONI.metal.rate, B.nameOf('oni', 'metal')], [650, 1, '鬼メタル'], '鬼メタルはHP650・1%');
   B.roll(m, [2, 3, 5]);
   const ev = B.roll(m, [1, 1, 1]);
-  eq([ev.flee, ev.instant, m.over, m.winner, m.why, m.oniHp], [true, false, true, 'none', 'flee', 640], '鬼メタルはピンゾロで逃げる（HPはそのまま・勝ち負けなし）');
+  eq([ev.flee, ev.instant, m.over, m.winner, m.why, m.oniHp], [true, false, true, 'none', 'flee', 650], '鬼メタルはピンゾロで逃げる（HPはそのまま・勝ち負けなし）');
   throws(() => B.roll(m, [2, 2, 2]), '逃げたあとは振れない');
   for (const k of ['red', 'blue']) {
     const s = B.create({ oni: k }), e = B.roll(s, [1, 1, 1]);
     eq([e.flee, e.instant, s.winner, s.why, s.oniHp], [false, true, 'party', 'pinzoro', 0], k + 'はピンゾロで即勝ち（今までどおり）');
   }
-  // 鬼メタルもピンゾロ以外は同じ流れ（攻撃→奪う→反撃）
+  { // 奪い返し：前のラウンドに奪われた目と同じ目（並びは問わない）を出したら、その役の値だけ回復。上限100・1ラウンド1回
+  const s = B.create({ oniHp: 9999 }); s.hp = 60;
+  rolls(s, [6, 6, 2], [6, 3, 1], [6, 5, 2]); B.attack(s); B.steal(s); const c = B.counter(s); // 奪う 6・6・6？
+  const d = c.dice, v = c.value, hp = s.hp;
+  const e1 = B.roll(s, d.slice().reverse());
+  eq([!!e1.revenge, e1.revenge && e1.revenge.value, s.hp], [true, v, Math.min(100, hp + v)], '並びがちがっても同じ目なら回復');
+  const e2 = B.roll(s, d.slice());
+  eq([!!e2.revenge, s.hp], [false, Math.min(100, hp + v)], '同じラウンドの2人目は回復しない（1回まで）');
+  const t = B.create({ oniHp: 9999 }); t.hp = 95;
+  rolls(t, [2, 2, 3], [2, 2, 4], [2, 3, 4]); B.attack(t); B.steal(t); const tc = B.counter(t);
+  const e3 = B.roll(t, tc.dice); eq([!!e3.revenge, t.hp], [true, Math.min(100, 95 - tc.value + tc.value)], '回復は上限100まで');
+  const u = B.create({ oniHp: 9999 }); rolls(u, [6, 5, 4], [2, 2, 3], [2, 2, 4]); B.attack(u); B.rest(u);
+  eq([u.revenge, !!B.roll(u, [2, 2, 4]).revenge], [null, false], '鬼が休んだラウンドの次は対象なし');
+  const w = B.create({ oniHp: 9999 }); rolls(w, [2, 2, 3], [2, 2, 4], [2, 3, 4]); B.attack(w); B.steal(w); B.counter(w);
+  rolls(w, [5, 5, 5], [5, 5, 5], [5, 5, 5]); B.attack(w); B.steal(w); B.counter(w);
+  eq(!!B.roll(w, [2, 3, 4]).revenge, false, '2ラウンド前に奪われた目では回復しない');
+}
+{ // 鬼が奪った目でシゴロ：いぬが次のラウンドを休む（目は残って奪われ得る・攻撃に入らない・食べた数に数えない）
+  const s = B.create({ oniHp: 9999 }); rolls(s, [4, 1, 1], [5, 2, 2], [6, 3, 3]); B.attack(s);
+  const st = B.steal(s); const c = B.counter(s);
+  eq([st.dice, c.yakuId, c.sleeps, s.asleep, B.current(s).who], [[4, 5, 6], 'shigoro', 'inu', { inu: true }, 'kiji'], '鬼のシゴロでいぬが休み、雉から');
+  const eaten = s.eaten.inu; rolls(s, [2, 3, 5], [2, 3, 6]);
+  eq([B.attack(s).parts.map(p => p.who), s.eaten.inu], [['kiji', 'saru'], eaten], '休みのいぬは攻撃に入らず、食べた数も増えない');
+  eq(B.steal(s).picks[0].who, 'inu', '休みのいぬの目からも奪う');
+}
+// 鬼メタルもピンゾロ以外は同じ流れ（攻撃→奪う→反撃）
   const n = B.create({ oni: 'metal' }); rolls(n, [2, 2, 3], [6, 2, 4], [6, 6, 1]);
-  const a = B.attack(n); eq([a.dmg, n.oniHp], [36 * 3, 640 - 108], '鬼メタルへの一斉攻撃');
+  const a = B.attack(n); eq([a.dmg, n.oniHp], [36 * 3, 650 - 108], '鬼メタルへの一斉攻撃');
   eq(B.steal(n).kind, 'steal', '鬼メタルも目を奪う'); eq(B.counter(n).kind, 'counter', '鬼メタルも反撃する');
 }
 print(`battle.js: ${pass} OK / ${fail} NG`);

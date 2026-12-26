@@ -193,7 +193,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cmd-btn.main { padding: 16px 4px; font-size: 20px; background: linear-gradient(180deg, #ffcf4d, #e88a0c); color: #2a1600; text-shadow: none; border-color: #fff3c4; box-shadow: 0 3px 0 #7a4500; }
 .cmd-btn:active { transform: translateY(2px); filter: brightness(1.15); }
 @keyframes blink { 50% { opacity: .35; } }
-.stat-row { display: grid; font-size: 12px; grid-template-columns: 38px 84px 32px 26px; align-items: center; justify-content: space-between; column-gap: 3px; height: 36px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
+.stat-row { display: grid; font-size: 12px; grid-template-columns: 38px 84px 50px 22px; align-items: center; justify-content: space-between; column-gap: 3px; height: 36px; border-bottom: 1px dashed rgba(255, 255, 255, .12); }
 .st-name { font-size: 15px; white-space: nowrap; }
 .party-hp { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 13px; color: #cfd5ff; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, .35); }
 .party-hp b { font-size: 19px; color: #fff; }
@@ -281,7 +281,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .talk-sub .red { color: #ff7a70; }
 @media (max-height: 700px) { .title-logo { font-size: 54px; } .title-art { height: 26dvh; margin-bottom: 8px; } .title-copy { font-size: 17px; }
   .result { padding: 8px 14px; } .result-box { padding: 10px 14px; } .result-title { font-size: 28px; margin-bottom: 2px; } .result-text { font-size: 15px; margin-bottom: 6px; } .rk-row img, .rk-row.mvp img { height: 32px; } .result .win-btn { padding: 8px 12px; margin: 6px 0; } }
-@media (max-width: 345px) { .st-dice .die { width: 21px; height: 21px; } .stat-row { grid-template-columns: 34px 68px 28px 22px; } .party-hp { font-size: 11px; gap: 5px; } .cmd-btn.main { font-size: 17px; } }
+@media (max-width: 345px) { .st-dice .die { width: 21px; height: 21px; } .stat-row { grid-template-columns: 34px 68px 46px 18px; } .party-hp { font-size: 11px; gap: 5px; } .cmd-btn.main { font-size: 17px; } }
 
 /* ===== 仕上げ（12/26）：タイトル・段階解放・鬼メタル ===== */
 /* タイトル：鬼メタルの大きな影（とんがり帽子の先と丸い頭が上の方に見える。うっすら） */
@@ -365,11 +365,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result-title { font-size: 30px; margin-bottom: 4px; }
 .rk-row .rk-n { font-size: 20px; }
 .rk-row .rk-n.total { font-size: 15px; color: #cfd5ff; }
-.result-btns { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 7px; flex: none; }
-.orange-btn { display: block; width: 100%; padding: 11px 14px; border: 3px solid #fff3d6; border-radius: 10px; background: linear-gradient(180deg, #ffb347, #f07c12); color: #fff; font-size: 18px; text-align: center;
+.result-btns { width: 100%; max-width: 230px; display: flex; flex-direction: column; gap: 16px; flex: none; }
+.orange-btn { display: block; width: 100%; padding: 7px 12px; border: 3px solid #fff3d6; border-radius: 10px; background: linear-gradient(180deg, #ffb347, #f07c12); color: #fff; font-size: 17px; text-align: center;
   text-shadow: 1px 1px 0 #8a3c00; box-shadow: 0 0 0 2px #5a2600, 0 4px 0 #8a3c00; }
 .orange-btn:active { transform: translateY(3px); box-shadow: 0 0 0 2px #5a2600, 0 1px 0 #8a3c00; }
 .orange-btn small { display: block; font-size: 12px; }
 .result .melon-banner { position: static; transform: none; flex: none; }
 .result .melon-banner:active { transform: translateY(3px); }
-@media (max-height: 700px) { .result-dmg b { font-size: 20px; } .orange-btn { padding: 9px 12px; font-size: 16px; } .result .melon-icon { width: 46px; height: 46px; } .result .melon-bubble { height: 46px; } .result { gap: 7px; } }
+@media (max-height: 700px) { .result-dmg b { font-size: 20px; } .orange-btn { padding: 6px 12px; font-size: 16px; } .result-btns { gap: 12px; } .result .melon-icon { width: 46px; height: 46px; } .result .melon-bubble { height: 46px; } .result { gap: 7px; } }
+/* ステータス行の数字：出目の合計（チェーンはこれで比べる）と ため を2段で */
+.st-sum { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+.st-n { font-size: 14px; white-space: nowrap; }
+.st-n i { font-style: normal; font-size: 9px; color: #cfd5ff; margin-right: 2px; letter-spacing: -.05em; }
+.st-n.tame { font-size: 15px; color: #ffe14d; }
+.st-sum .st-zzz { font-size: 20px; }
+/* 奪い返し（HPの回復） */
+.fx-ring.heal { width: 70px; height: 70px; border-color: #7dff9a; box-shadow: 0 0 14px #7dff9a, inset 0 0 10px rgba(140, 255, 170, .7); }
+.fx-pop.heal { color: #7dff9a; }

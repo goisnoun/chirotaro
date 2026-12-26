@@ -31,7 +31,8 @@
         if (btn('こうげき')) {
           for (const r of d().querySelectorAll('.stat-row')) {
             const x = S.rolled[r.dataset.id];
-            check(r.querySelector('.st-sum').textContent, S.asleep[r.dataset.id] ? '💤' : x.tame, r.dataset.id + '溜め');
+            check(S.asleep[r.dataset.id] ? r.querySelector('.st-sum').textContent : r.querySelector('.st-n.tame').textContent.replace('ため', ''), S.asleep[r.dataset.id] ? '💤' : x.tame, r.dataset.id + '溜め');
+            if (!S.asleep[r.dataset.id]) check(r.querySelector('.st-n').textContent.replace('ごうけい', ''), x.dice.reduce((a, b) => a + b, 0), r.dataset.id + '合計');
             check(r.querySelectorAll('.stolen').length, 0, r.dataset.id + '攻撃の前に奪われている');
           }
           check(q('#m-bonus').hidden ? 1 : q('#m-bonus').textContent.slice(1), S.chain + 1, '倍率');
@@ -58,7 +59,7 @@
         await until(() => !btn('たべる'));
       }
       await until(() => !q('#result').hidden);
-      rec.push({ dmg: q('#result-dmg').innerText.replace(/\s+/g, ' '), rank: q('#result-rank').innerText.replace(/\s+/g, ' '), dealt: S.dealt, eaten: S.eaten, btnsOutside: !q('.result-box .result-btns') && !!q('#result > .result-btns'), banner: (q('#result .melon-banner') || {}).href });
+      rec.push({ revenge: S.log.filter(e => e.revenge).map(e => e.round + e.who + '+' + e.revenge.value + '(' + e.revenge.from + '→' + e.revenge.to + ')'), sleeps: S.log.filter(e => e.sleeps).map(e => e.round + ':' + e.sleeps), dmg: q('#result-dmg').innerText.replace(/\s+/g, ' '), rank: q('#result-rank').innerText.replace(/\s+/g, ' '), dealt: S.dealt, eaten: S.eaten, btnsOutside: !q('.result-box .result-btns') && !!q('#result > .result-btns'), banner: (q('#result .melon-banner') || {}).href });
       rec.push({ kinds: S.log.filter(e => e.kind === 'rest').length + '回鬼休み', winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, text: q('#result').innerText.replace(/\s+/g, ' '), fair: q('#result-fair').innerText, next: !q('#btn-next').hidden });
       if (!q('#btn-next').hidden && !P.has('keep')) { q('#btn-next').click(); rec.push('つぎ→' + f.contentWindow.__chiro.state.oniKind); }
     } catch (e) { rec.push({ error: String(e) }); }
