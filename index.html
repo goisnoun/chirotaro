@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
     </div>
     <p class="title-ready">サイコロ3つとお椀をよういして、</p>
     <button id="btn-start" class="win-btn big">▶ いどむ</button>
+    <button id="btn-howto" class="win-btn howto-btn">❓ 遊び方・撮影のコツ</button>
   </div>
 
   <!-- 2人で遊ぶならチンチロモンスター（クイッククエストのフッターと同じ、メロン課長の吹き出し。全体が1つのリンクで、別のタブで開く） -->
@@ -132,10 +133,41 @@
   </div>
 </section>
 
+<!-- ===== 遊び方・撮影のコツ（チロモンと同じ形：1枚絵2枚のタブ切り替え＋下に撮影のコツ） ===== -->
+<div id="howto" class="howto" hidden>
+  <div class="howto-sheet win">
+    <div id="howto-tabs" class="howto-tabs" role="tablist">
+      <button data-tab="howto" role="tab" class="on" aria-selected="true">あそびかた</button>
+      <button data-tab="yaku" role="tab" aria-selected="false">やくいちらん</button>
+    </div>
+    <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.jpg?v=1" width="1080" height="1920" alt="あそびかた：1. サイコロ3つとお椀をようい！　2. いぬ・きじ・さるの順にサイコロをふるよ！　3. 出た目でパワーをためるぞ！　4. 桃太郎の号令で一斉攻撃だ！　鬼のHPを0にすれば勝ち！">
+    <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.jpg?v=1" width="1080" height="1920" hidden alt="役一覧：ピンゾロ 即勝ち！／ゾロ目 合計×3／シゴロ 30（鬼が1回休む）／目あり（ペア＋残り）×2／ヒフミ 6（自分が1回休む）／役なし 合計のまま／赤きびだんご 鬼が3人全員から1を奪うと即負け／くらべっこルール：出目越え 前の人より出目の合計が大きいとチェーン！倍率アップ／奪い返し 鬼が作った目とまったく同じ目を次のターンに出すと回復／鬼のシゴロ：鬼が4・5・6を作るといぬが1回休む（チェーン×3なら防げる）">
+    <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
+    <ul>
+      <li>お椀の<b>真上から</b>のぞきこむように映す。斜めだと、お椀のふちでサイコロが隠れたり、ふちの影が落ちたりする</li>
+      <li><b>3個とも画面に入れる</b>。サイコロが画面のはしで切れていると、その1個は決めない</li>
+      <li>お椀のふちの<b>影がサイコロにかからない</b>向きから。影の境目にかかったサイコロは読めないことがある</li>
+      <li>サイコロを<b>大きめに</b>写す（1個が画面の幅の1/8以上）。遠いと6の目がくっついて見える</li>
+      <li><b>サイコロが大きく傾いていたら、置き直してから映してね</b>（お椀の壁に寄りかかったサイコロは読めないことがある）</li>
+      <li>ほかのサイコロに乗り上げたサイコロも読めないことがある。そのときは振り直すか、目の数のボタンで決めて</li>
+      <li>白い面が見えにくい<b>白いお椀より、色の濃いお椀</b>の方が読みやすい</li>
+      <li>うまく読めないときは、映像の<b>サイコロの真ん中あたりをタップ</b>すると、そこを手がかりに読み直す</li>
+    </ul>
+    <h3>画面の見方</h3>
+    <ul>
+      <li><span class="sw green"></span> 緑：読めた目（枠の数字がそのサイコロの目）</li>
+      <li><span class="sw gray"></span> グレー：無視した丸（横の面の目・ゴミなど）</li>
+      <li><span class="sw orange"></span> オレンジの枠と「？」：読めなかった所（「？×2」は2個以上がくっついて見えている所）</li>
+    </ul>
+    <p class="small">カメラが使えないときも「✏️ 目を入力」で遊べます。</p>
+    <button id="howto-close" class="orange-btn howto-close">とじる</button>
+  </div>
+</div>
+
 <pre id="test-out" hidden></pre>
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
 <script src="battle.js?v=15"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

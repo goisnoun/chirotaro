@@ -84,6 +84,15 @@
     autoClick($('rank-cards').querySelector('button'));
   }
   $('btn-start').onclick = openRank;
+  // 遊び方・撮影のコツ（チロモンと同じ：あそびかた／やくいちらんのタブ切り替え）
+  function howtoTab(tab) {
+    document.querySelectorAll('#howto-tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('howto-img-howto').hidden = tab !== 'howto'; $('howto-img-yaku').hidden = tab !== 'yaku';
+    $('howto').querySelector('.howto-sheet').scrollTop = 0;
+  }
+  document.querySelectorAll('#howto-tabs button').forEach(b => { b.onclick = () => howtoTab(b.dataset.tab); });
+  $('btn-howto').onclick = () => { howtoTab('howto'); $('howto').hidden = false; };
+  $('howto-close').onclick = () => { $('howto').hidden = true; };
 
   /* =================== バトル =================== */
   let S = null;              // battle.js の状態
