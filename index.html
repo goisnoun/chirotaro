@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 
@@ -93,8 +93,11 @@
   <div id="result" class="result" hidden>
     <div class="result-box win">
       <div id="result-title" class="result-title"></div>
-      <div id="result-dmg" class="result-dmg"></div>
       <p id="result-text" class="result-text"></p>
+    </div>
+    <!-- 2つ目の枠：記録 -->
+    <div class="result-box result-stats win">
+      <div id="result-dmg" class="result-dmg"></div>
       <p id="result-fair" class="result-fair"></p>
       <div id="result-rank" class="result-rank"></div>
     </div>
@@ -125,6 +128,6 @@
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
 <script src="battle.js?v=14"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

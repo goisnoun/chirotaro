@@ -92,7 +92,7 @@
   let auraOn = false;        // ×3がたまっている（桃太郎のオーラ。一斉攻撃に走り出すまで）
   // ステータス行：その周に各キャラが出した目・出目の合計・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, sum, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
-  let taken = null;          // そのターンに鬼が奪った目 { round, dice }（ターンの表示の横に並べる。ターンが変わったら消える）
+  let taken = null;          // 鬼が最後に奪った目 { round, dice }（ターンの表示の横に並べる。次のターンも出したままで、鬼が新しく奪ったら差し替え、鬼が休んだら消す）
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
   const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   function syncRows() { if (S && S.round !== rowsRound) {
@@ -147,7 +147,7 @@
   function renderAll(cursorWho) {
     const c = S && B.current(S);
     const who = cursorWho !== undefined ? cursorWho : c && c.who;
-    $('round-tag').innerHTML = `ターン ${dispRound}` + (taken && taken.round === dispRound ? `<span class="rt-taken" aria-label="うばわれた目">${taken.dice.map(die).join('')}</span>` : '');
+    $('round-tag').innerHTML = `ターン ${dispRound}` + (taken ? `<span class="rt-taken" aria-label="うばわれた目">${taken.dice.map(die).join('')}</span>` : '');
     setOniHp(dispHp, true);
     setPartyHp(dispParty, true);
     // 番の表示：その人が列から少し左へはみ出す（▼やハイライトの代わり）。鬼は少し前（右）へ出る
@@ -462,6 +462,7 @@
   async function oniRest() {
     busy(`⚡ ${oniName()}は しびれて うごけない！`);
     const ev = B.rest(S);
+    taken = null; // このターン鬼は目を作っていない（奪い返しの対象もなし）
     mark('event', { who: 'oni', kind: ev.kind, round: ev.round });
     renderAll('');
     const oi = $('oni-img'), o = oniBody();
@@ -893,8 +894,7 @@
     yw.textContent = party ? 'たおした！' : fled ? `${oniName()}は 逃げてしまった！` : S.why === 'reddango' ? 'あかい きびだんご…' : 'ちからつきた…';
     yw.className = 'yaku-win'; yw.hidden = false;
     guide('');
-    setCmd(party ? 'しょうり！' : fled ? 'にげられた…' : 'まけ…', [{ label: 'けっかを みる', act: showResult }]);
-    setTimeout(() => { if (phase === 'over' && $('result').hidden) showResult(); }, T(1800));
+    setCmd(party ? 'しょうり！' : fled ? 'にげられた…' : 'まけ…', [{ label: 'けっかを<br>みる', act: showResult }]); // 自動では進まない（ボタンで結果へ）
   }
   let unlocked = null; // この試合で解放した鬼
   let record = null;   // この試合の記録 { dealt, best, newBest, total: { 家来: 累計の食べた数 } }
@@ -912,14 +912,12 @@
     $('result').hidden = false;
     $('result').className = 'result ' + (party ? 'win' : fled ? 'flee' : 'lose');
     $('result-title').textContent = party ? 'しょうり！' : fled ? 'にげられた…' : 'まけ…';
-    $('result-dmg').innerHTML = `<div>今回の合計ダメージ <b>${record.dealt}</b></div><div class="best">これまでの最高ダメージ <b>${record.best}</b>${record.newBest && record.dealt > 0 ? '<em>こうしん！</em>' : ''}</div>`;
-    const on = oniName();
-    const fact = party
-      ? (S.why === 'pinzoro' ? 'ピンゾロで いちげきひっさつ！<br>' : '') + `${S.round}ターン目で ${on}に 勝利`
-      : `${S.round}ターン目・${on}の のこりHP ${S.oniHp}`;
+    // 1つ目の枠：見出しと2行のコメント（解放したときだけ、そのお知らせ）
     const news = unlocked ? `<span class="result-unlock">🔓 ${B.ONI[unlocked].name}に いどめるように なった！</span>` : '';
-    $('result-text').innerHTML = `<b class="result-copy">${resultCopy(party)}</b>${news}<small>${fact}</small>`;
-    $('result-fair').innerHTML = (practice ? '<em>れんしゅう</em>手で入れた目を つかった試合' : '<em class="real">リアルサイコロ</em>') + `<span>再読み取り ${rereadCount}回</span>`;
+    $('result-text').innerHTML = `<b class="result-copy">${resultCopy(party)}</b>${news}`;
+    // 2つ目の枠：合計ダメージ｜ベスト、再読み取り回数、食べた数ランキング（「リアルサイコロ」の表示は出さない。手入力の試合だけ「れんしゅう」）
+    $('result-dmg').innerHTML = `合計ダメージ <b>${record.dealt}</b><span class="sep">｜</span>ベスト <b class="best">${record.best}</b>${record.newBest && record.dealt > 0 ? '<em>こうしん！</em>' : ''}`;
+    $('result-fair').innerHTML = `<span>再読み取り回数 ${rereadCount}回</span>` + (practice ? '<em>れんしゅう</em>' : '');
     // 食べた数（その試合で出した目の合計）の順位。1位がMVP（同じ数なら複数人）。累計はブラウザに保存した数
     $('result-rank').innerHTML = '<div class="rk-head"><span>たべた数</span><span>今回</span><span>累計</span></div>' + B.ranking(S).map(x => {
       const mvp = x.rank === 1 && x.eaten > 0;

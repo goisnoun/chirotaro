@@ -352,10 +352,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result > :first-child { margin-top: auto; }
 .result > :last-child { margin-bottom: auto; }
 .result-box { max-height: none; overflow: visible; flex: none; }
-.result-dmg { margin: 0 0 10px; display: grid; gap: 2px; font-size: 15px; }
-.result-dmg div { display: flex; justify-content: center; align-items: baseline; gap: 8px; }
+.result-dmg { margin: 0 0 6px; font-size: 15px; display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 0 4px; }
+.result-dmg .sep { color: #8d96c8; margin: 0 4px; }
 .result-dmg b { font-size: 24px; color: #ffe14d; }
-.result-dmg .best b { font-size: 18px; color: #fff; }
+.result-dmg b.best { font-size: 20px; color: #fff; }
 .result-dmg em { font-style: normal; font-size: 12px; padding: 0 6px; border-radius: 8px; background: #ff7a3d; color: #fff; text-shadow: none; }
 .rk-head { display: flex; align-items: flex-end; padding: 0 10px; }
 .rk-head span:first-child { margin-right: auto; }
@@ -365,8 +365,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .result-title { font-size: 30px; margin-bottom: 4px; }
 .rk-row .rk-n { font-size: 20px; }
 .rk-row .rk-n.total { font-size: 15px; color: #cfd5ff; }
-.result-btns { width: 100%; max-width: 230px; display: flex; flex-direction: column; gap: 16px; flex: none; }
-.orange-btn { display: block; width: 100%; padding: 7px 12px; border: 3px solid #fff3d6; border-radius: 10px; background: linear-gradient(180deg, #ffb347, #f07c12); color: #fff; font-size: 17px; text-align: center;
+.result-btns { width: 100%; max-width: 200px; display: flex; flex-direction: column; gap: 18px; flex: none; }
+.orange-btn { display: block; width: 100%; padding: 6px 10px; border: 3px solid #fff3d6; border-radius: 10px; background: linear-gradient(180deg, #ffb347, #f07c12); color: #fff; font-size: 17px; text-align: center;
   text-shadow: 1px 1px 0 #8a3c00; box-shadow: 0 0 0 2px #5a2600, 0 4px 0 #8a3c00; }
 .orange-btn:active { transform: translateY(3px); box-shadow: 0 0 0 2px #5a2600, 0 1px 0 #8a3c00; }
 .orange-btn small { display: block; font-size: 12px; }
@@ -382,3 +382,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* 奪い返し（HPの回復） */
 .fx-ring.heal { width: 70px; height: 70px; border-color: #7dff9a; box-shadow: 0 0 14px #7dff9a, inset 0 0 10px rgba(140, 255, 170, .7); }
 .fx-pop.heal { color: #7dff9a; }
+/* 結果の2つ目の枠（記録） */
+.result-box.result-stats { padding: 12px 14px; }
+.result-box .result-text { margin-bottom: 0; }
+/* 「けっかを みる」：コマンドの枠に収まるよう2行で */
+.cmd-btn.main { white-space: normal; }

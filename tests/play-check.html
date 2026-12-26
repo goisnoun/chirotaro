@@ -41,7 +41,7 @@
         }
         check(d().querySelectorAll('.st-zzz').length, Object.keys(S.asleep).length, 'おやすみの表示');
         const last = S.log[S.log.length - 1], st = S.log[S.log.length - 2];
-        if (last && last.kind === 'counter') check(d().querySelectorAll('#round-tag .rt-taken').length, 0, 'ターンが変わったら奪った目の表示は消える');
+        if (last && last.kind === 'counter') check([...d().querySelectorAll('#round-tag .rt-taken .die')].map(e => e.getAttribute('aria-label')).join(''), st.dice.join(''), '次のターンも前のターンに奪った目を出し続ける');
         if (last && last.kind === 'counter') check(d().querySelectorAll('.stolen').length, st.picks.filter(p => !S.asleep[p.who]).length, '反撃のあとの奪われた印');
         const now = q('#party .member.now').dataset.id, warn = d().querySelector('.m-reach:not([hidden])');
         check(warn ? warn.parentNode.dataset.id : '', ['inu', 'kiji', 'saru'].every(w => w === now || (S.rolled[w] && S.rolled[w].dice.includes(1))) ? now : '', '赤きびだんごのリーチ表示');
@@ -58,6 +58,8 @@
         rec.push(who + ':' + r.join(''));
         await until(() => !btn('たべる'));
       }
+      await sleep(2500); rec.push({ autoAdvanced: !q('#result').hidden }); // 自動では結果へ進まない
+      (await until(() => btn('けっかを'))).click(); // 「けっかを みる」で結果へ
       await until(() => !q('#result').hidden);
       rec.push({ revenge: S.log.filter(e => e.revenge).map(e => e.round + e.who + '+' + e.revenge.value + '(' + e.revenge.from + '→' + e.revenge.to + ')'), sleeps: S.log.filter(e => e.sleeps).map(e => e.round + ':' + e.sleeps), dmg: q('#result-dmg').innerText.replace(/\s+/g, ' '), rank: q('#result-rank').innerText.replace(/\s+/g, ' '), dealt: S.dealt, eaten: S.eaten, btnsOutside: !q('.result-box .result-btns') && !!q('#result > .result-btns'), banner: (q('#result .melon-banner') || {}).href });
       rec.push({ kinds: S.log.filter(e => e.kind === 'rest').length + '回鬼休み', winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, text: q('#result').innerText.replace(/\s+/g, ' '), fair: q('#result-fair').innerText, next: !q('#btn-next').hidden });
