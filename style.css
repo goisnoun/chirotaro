@@ -526,3 +526,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pop-mult.m3 { color: #ffb3d9; text-shadow: 0 0 14px #ffd6ea, 0 0 28px rgba(255, 60, 160, 1), 0 0 40px rgba(220, 0, 120, .8); animation-name: pm-flash-pink; }
 @keyframes pm-flash-pink { 50% { color: #ff5fae; } }
 .m-bonus { color: #ffb0d8; text-shadow: 0 0 10px rgba(255, 90, 175, 1), 0 0 3px #fff; }
+.st-n:not(.tame) { color: #ff9fd0; } /* 目の合計（チェーンで比べる数＝桃パワー）はピンク */
