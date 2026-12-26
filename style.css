@@ -511,3 +511,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .st-dice .sd.yk .die { animation: none; } }
 .st-dice .sd.yk .die { box-shadow: 0 0 5px 1px rgba(255, 220, 90, .85), 0 0 11px 3px rgba(255, 170, 40, .45); animation: yk-glow2 1.4s ease-in-out infinite alternate; }
 @keyframes yk-glow2 { from { box-shadow: 0 0 4px 1px rgba(255, 220, 90, .7), 0 0 8px 2px rgba(255, 170, 40, .3); } to { box-shadow: 0 0 6px 2px rgba(255, 228, 110, .95), 0 0 13px 4px rgba(255, 170, 40, .55); } }
+/* チェーン（桃パワー）はピンク：⇧の矢印・桃太郎のオーラ・家来のオーラ・×2 ×3 */
+.st-chain i { filter: drop-shadow(0 0 4px #ff4fa3) drop-shadow(0 0 8px rgba(255, 90, 170, .85)); }
+.m-bonus { color: #ff8cc6; -webkit-text-stroke: 4px #4a0f2c; text-shadow: 0 0 10px rgba(255, 80, 170, .95); animation-name: mb-glow-pink; }
+@keyframes mb-glow-pink { to { text-shadow: 0 0 18px #ff3d9e, 0 0 4px #fff; } }
+.m-aura::before { background: radial-gradient(ellipse at 50% 62%, rgba(255, 236, 246, .95) 0 18%, rgba(255, 120, 190, .8) 42%, rgba(230, 30, 130, .45) 60%, transparent 72%); }
+.m-aura i { background: linear-gradient(0deg, rgba(230, 30, 130, 0) 0, #ff4fa3 25%, #ff9ccf 60%, #fff0f7 100%); }
+.member.aura .spr { filter: drop-shadow(0 0 3px #ffe0ef) drop-shadow(0 0 7px #ff4fa3); }
+.fx-hero.aura-run { filter: drop-shadow(0 0 3px #ffe0ef) drop-shadow(0 0 9px #ff3d9e); }
+.member.aura-soft .spr { filter: drop-shadow(0 0 3px rgba(255, 224, 239, .95)) drop-shadow(0 0 9px rgba(255, 90, 170, .75)); animation-name: aura-soft-pink; }
+.fx-hero.aura-soft-run { filter: drop-shadow(0 0 3px rgba(255, 224, 239, .95)) drop-shadow(0 0 9px rgba(255, 90, 170, .75)); }
+@keyframes aura-soft-pink { from { filter: drop-shadow(0 0 2px rgba(255, 224, 239, .85)) drop-shadow(0 0 6px rgba(255, 90, 170, .55)); } to { filter: drop-shadow(0 0 4px rgba(255, 224, 239, 1)) drop-shadow(0 0 11px rgba(255, 90, 170, .85)); } }
+.pop-mult { color: #ff8cc6; -webkit-text-stroke: 5px #4a0f2c; text-shadow: 0 0 12px rgba(255, 90, 170, 1), 0 0 24px rgba(255, 40, 140, .9); }
+.pop-mult.m3 { color: #ffb3d9; text-shadow: 0 0 14px #ffd6ea, 0 0 28px rgba(255, 60, 160, 1), 0 0 40px rgba(220, 0, 120, .8); animation-name: pm-flash-pink; }
+@keyframes pm-flash-pink { 50% { color: #ff5fae; } }
+.m-bonus { color: #ffb0d8; text-shadow: 0 0 10px rgba(255, 90, 175, 1), 0 0 3px #fff; }

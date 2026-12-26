@@ -103,7 +103,7 @@
   let rows = {}, rowsRound = 0, rowBackup = null;
   let taken = null;          // 鬼が最後に奪った目 { round, dice }（ターンの表示の横に並べる。次のターンも出したままで、鬼が新しく奪ったら差し替え、鬼が休んだら消す）
   // ⇧（太い中抜きの上向き矢印。フォントによって細く出るので絵で描く）
-  const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ffd23f" stroke="#fff6c8" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  const CHAIN_ARROW = '<svg viewBox="0 0 20 22" width="17" height="19"><path d="M10 1.5 L18.5 11 H13.5 V20.5 H6.5 V11 H1.5 Z" fill="#ff6fb1" stroke="#ffe0ef" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   function syncRows() { if (S && S.round !== rowsRound) {
     rows = {}; rowsRound = S.round;
     for (const w in S.asleep) rows[w] = { dice: S.rolled[w].dice, sum: B.sumOf(S.rolled[w].dice), tame: B.calc(S.rolled[w].dice).value }; // 休みの人の目（1・2・3）と ため（6）は残る。奪われても数値は変えない
