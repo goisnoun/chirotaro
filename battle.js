@@ -12,7 +12,7 @@
  *   ・チェーン：出目の合計（3つの目の和）が、直前に振った人の合計より大きければ1つつながる（最大2つ）。溜めでは比べない（2・2・2は溜め18、比べるのは合計6）。
  *   ・HPは一行で共有。家来が倒れることはない。
  *   ・奪い返し：前のラウンドに鬼が奪った目（反撃の役）とまったく同じ目（並びは問わない）を家来の誰かが出したら、その役の値だけ共有HPが回復（上限まで・1ラウンド1回）。鬼が休んだラウンドの次は対象なし。
- *   ・鬼が奪った目でシゴロ（4・5・6）を作ったら、いぬが次のラウンドを1回休み（ヒフミの休みと同じ扱い）。
+ *   ・鬼が奪った目でシゴロ（4・5・6）を作ったら、いぬが次のラウンドを1回休み（ヒフミの休みと同じ扱い）。そのラウンドのチェーン倍率が×3なら休みにならない（反撃30はそのまま）。
  *   ・記録：鬼に与えたダメージの合計（dealt）と、家来ごとの食べた数＝出した目の合計（eaten。休みのラウンドは数えない）。MVPは食べた数の一番多い家来。
  *   ・鬼メタル戦だけ：家来がピンゾロを出すと、即勝ちではなく鬼メタルが逃げて終わり（winner 'none'・why 'flee'。討伐には数えない）。
  */
@@ -196,7 +196,7 @@
     const ev = { kind: 'counter', who: 'oni', round: s.round, dice, yaku: r.yaku, yakuId: r.yaku.id, special: SPECIAL.includes(r.yaku.id), value: r.value, from, to: s.hp };
     if (s.hp <= 0) { end(s, 'oni', 'wipe'); return done(s, ev); }
     s.revengeNext = { dice: dice.slice(), value: r.value, used: false }; // 次のラウンドに同じ目を出せば奪い返し
-    if (r.yaku.id === 'shigoro') { s.sleepNext[ONI_SHIGORO_SLEEPS] = true; ev.sleeps = ONI_SHIGORO_SLEEPS; } // 鬼のシゴロ：いぬが次のラウンドを休む
+    if (r.yaku.id === 'shigoro' && multOf(s) < CHAIN_MULT[CHAIN_MULT.length - 1]) { s.sleepNext[ONI_SHIGORO_SLEEPS] = true; ev.sleeps = ONI_SHIGORO_SLEEPS; } // 鬼のシゴロ：いぬが次のラウンドを休む（そのラウンドの倍率が×3なら休まない。ダメージはそのまま）
     nextRound(s);
     return done(s, ev);
   }

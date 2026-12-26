@@ -163,12 +163,21 @@ eq(B.create({}).hp, 100, '一行の共有HPは100');
   eq(!!B.roll(w, [2, 3, 4]).revenge, false, '2ラウンド前に奪われた目では回復しない');
 }
 { // 鬼が奪った目でシゴロ：いぬが次のラウンドを休む（目は残って奪われ得る・攻撃に入らない・食べた数に数えない）
-  const s = B.create({ oniHp: 9999 }); rolls(s, [4, 1, 1], [5, 2, 2], [6, 3, 3]); B.attack(s);
+  const s = B.create({ oniHp: 9999 }); rolls(s, [4, 1, 1], [5, 2, 2], [6, 1, 1]); B.attack(s); // 合計 6→9→8 で×2
   const st = B.steal(s); const c = B.counter(s);
   eq([st.dice, c.yakuId, c.sleeps, s.asleep, B.current(s).who], [[4, 5, 6], 'shigoro', 'inu', { inu: true }, 'kiji'], '鬼のシゴロでいぬが休み、雉から');
   const eaten = s.eaten.inu; rolls(s, [2, 3, 5], [2, 3, 6]);
   eq([B.attack(s).parts.map(p => p.who), s.eaten.inu], [['kiji', 'saru'], eaten], '休みのいぬは攻撃に入らず、食べた数も増えない');
   eq(B.steal(s).picks[0].who, 'inu', '休みのいぬの目からも奪う');
+}
+{ // 鬼のシゴロでも、そのラウンドの倍率が×3なら いぬは休まない（反撃30はそのまま）
+  const s = B.create({ oniHp: 9999 }); rolls(s, [4, 1, 1], [5, 2, 3], [6, 3, 4]); // 合計 6→10→13 で×3
+  eq(B.multOf(s), 3, '×3'); B.attack(s); eq(B.steal(s).dice, [4, 5, 6], '鬼はシゴロ');
+  const c = B.counter(s); eq([c.yakuId, c.value, c.sleeps, s.asleep, B.current(s).who], ['shigoro', 30, undefined, {}, 'inu'], '×3なら休みなし・ダメージ30');
+  const t = B.create({ oniHp: 9999 }); rolls(t, [4, 3, 3], [5, 2, 3], [6, 1, 1]); // 合計 10→10→8 で×1
+  B.attack(t); B.steal(t); eq([B.counter(t).sleeps, t.asleep], ['inu', { inu: true }], '×1なら今までどおり休み');
+  const u = B.create({ oniHp: 9999 }); rolls(u, [4, 1, 1], [5, 2, 3], [6, 1, 1]); // 合計 6→10→8 で×2
+  B.attack(u); B.steal(u); eq(B.counter(u).sleeps, 'inu', '×2なら今までどおり休み');
 }
 // 鬼メタルもピンゾロ以外は同じ流れ（攻撃→奪う→反撃）
   const n = B.create({ oni: 'metal' }); rolls(n, [2, 2, 3], [6, 2, 4], [6, 6, 1]);

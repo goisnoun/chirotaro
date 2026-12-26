@@ -89,7 +89,7 @@
   let S = null;              // battle.js の状態
   let phase = 'off';         // wait（振るのを待つ）／reading（読み取り）／busy（演出中）／over
   let dispHp = 0;            // 画面に出している鬼のHP
-  let auraOn = false;        // ×3がたまっている（桃太郎のオーラ。一斉攻撃に走り出すまで）
+  let auraLv = 0;            // オーラ：倍率×2なら桃太郎に薄いオーラ、×3なら桃太郎に激しいオーラ＋家来3人に薄いオーラ（一斉攻撃が終わるまで）
   // ステータス行：その周に各キャラが出した目・出目の合計・溜め・チェーン（⇧）・鬼に奪われた目の番号。{ id: { dice, sum, tame, chain, stolen } }。次の周の最初の目を読んだら空にする
   let rows = {}, rowsRound = 0, rowBackup = null;
   let taken = null;          // 鬼が最後に奪った目 { round, dice }（ターンの表示の横に並べる。次のターンも出したままで、鬼が新しく奪ったら差し替え、鬼が休んだら消す）
@@ -118,14 +118,14 @@
   const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png?v=2', red: 'assets/oni/oni-red-flipped.png?v=2', metal: 'assets/oni/oni-metal-transparent.png?v=1' };
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
   let dispParty = 0;         // 画面に出している一行の共有HP（鬼の反撃が当たった瞬間に減らす）
-  // 公正さの記録（結果画面に出す）：読み取れた目を捨てて読み直した回数と、手で入れた目を使ったか（使った試合は「れんしゅう」）
-  let rereadCount = 0, practice = false;
+  // 公正さの記録（結果画面に出す）：読み取れた目を捨てて読み直した回数
+  let rereadCount = 0;
   let dispRound = 1;         // 画面に出しているターン（鬼の番の演出中は、まだその周のまま）
 
   function startBattle(kind) {
     $('rank').hidden = true;
     S = B.create({ oni: kind });
-    dispHp = S.oniHp; dispParty = S.hp; rereadCount = 0; practice = false;
+    dispHp = S.oniHp; dispParty = S.hp; rereadCount = 0;
     $('oni-max').textContent = S.oniMax;
     $('oni-img').src = ONI_IMG[S.oniKind]; $('oni-img').alt = oniName();
     $('oni-name').textContent = oniName();
@@ -136,7 +136,7 @@
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');
     mark('battle_start', { oni: S.oniKind, oniHp: S.oniHp });
-    auraOn = false; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round; taken = null;
+    auraLv = 0; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round; taken = null;
     talk('', '');
     nextStep();
   }
@@ -154,7 +154,9 @@
     for (const m of document.querySelectorAll('#party .member')) {
       m.classList.toggle('now', who === m.dataset.id && !S.over);
       m.classList.toggle('asleep', isAsleep(m.dataset.id));
-      m.classList.toggle('aura', auraOn && m.dataset.id === B.HERO.id);
+      const hero = m.dataset.id === B.HERO.id;
+      m.classList.toggle('aura', auraLv >= 3 && hero);
+      m.classList.toggle('aura-soft', (auraLv === 2 && hero) || (auraLv >= 3 && !hero));
     }
     $('oni').classList.toggle('now', who === 'oni' && !S.over);
     // 桃太郎のところに、チェーンで溜まった倍率を「×2」で
@@ -380,12 +382,11 @@
   // 1. 家来が溜める（きびだんごを食べる）。1・1・1 なら即勝ち（battle.js の PARTY_PINZORO_WINS）
   async function act(vals) {
     if (phase !== 'reading') return;
-    if (confirmed && confirmed.dice.some(d => d.manual)) practice = true; // 手入力・「？」の目を選んだとき
     busy('🍡 パワーを ためている…');
     const ev = B.roll(S, vals);
     rowBackup = null;
     if (ev.chainUp) rows[ev.who].chain = true;
-    if (ev.mult === B.CHAIN_MULT[B.CHAIN_MULT.length - 1] && !ev.instant) { auraOn = true; mark('aura', {}); }
+    if (ev.mult > 1 && ev.mult !== auraLv && !ev.instant) { auraLv = ev.mult; mark('aura', { level: auraLv }); }
     mark('event', { who: ev.who, kind: ev.kind, round: ev.round, dice: ev.dice, sum: ev.sum, tame: ev.tame, yaku: ev.yaku.name, chain: ev.chain, chainUp: ev.chainUp, instant: ev.instant });
     renderAll(ev.who);
     if (ev.chainUp) $('m-bonus').animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: T(450), easing: 'ease-out' });
@@ -591,8 +592,11 @@
     });
     for (const x of all) { fx.appendChild(x.g); x.m.style.visibility = 'hidden'; }
     const hero = all[all.length - 1], run = all.slice(0, -1);
-    if (auraOn) hero.g.classList.add('aura-run'); // オーラは桃太郎について行く
-    auraOn = false; document.querySelector('#party .member.aura')?.classList.remove('aura');
+    if (auraLv >= 3) hero.g.classList.add('aura-run'); // オーラは走る桃太郎・家来について行く
+    if (auraLv === 2) hero.g.classList.add('aura-soft-run');
+    if (auraLv >= 3) for (const x of run) x.g.classList.add('aura-soft-run');
+    auraLv = 0; document.querySelectorAll('#party .member').forEach(m => m.classList.remove('aura', 'aura-soft'));
+    const mb = $('m-bonus'); mb.style.visibility = 'hidden'; // 桃太郎が見えないあいだは倍率の数字も出さない（一撃で戻す）
     // 桃太郎：かがんでから、画面の上へ飛び上がって見えなくなる（家来が走り出すのと同時）
     const sky = -(hero.r.y + hero.r.h * 1.6), heroX = hero.tx; // 画面の上の外。落ちるときは鬼の真上から
     const jump = anim(hero.g, [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(0, 6px) scale(1.08, .86)', opacity: 1, offset: 0.25 },
@@ -614,6 +618,7 @@
       { transform: 'translate(-50%,-50%) rotate(-35deg) scale(1.08)', opacity: 0 }], 300).then(() => slash.remove());
     await anim(hero.g, [{ transform: hero.at(0) }, { transform: hero.at(-30, -6) }], 120, { easing: 'ease-in' });
     oi.classList.add('flash');
+    mb.style.visibility = '';
     const hit = onHit();
     await wait(70); oi.classList.remove('flash');
     await sl;
@@ -889,7 +894,6 @@
     $('stage-pause').hidden = false;
     $('stage-pause').innerHTML = party ? '🎉 しょうり！' : fled ? '💨 にげられた…' : '👹 まけ…';
     $('oni').classList.toggle('defeated', party);
-    $('oni').classList.toggle('win', !party && !fled);
     const yw = $('yaku-win');
     yw.textContent = party ? 'たおした！' : fled ? `${oniName()}は 逃げてしまった！` : S.why === 'reddango' ? 'あかい きびだんご…' : 'ちからつきた…';
     yw.className = 'yaku-win'; yw.hidden = false;
@@ -903,7 +907,6 @@
     if (S.why === 'flee') return `ピンゾロに おどろいて ${oniName()}は 逃げてしまった！<br>勝ちでも 負けでもない…もう一度 さがしだせ！`;
     if (!party) return S.why === 'reddango' ? '3人そろって 赤きびだんご…<br>そんなところまで 息ぴったりか！' : '3人で ひとつの いのちが つきた…<br>君たちの きずなは こんなものか？';
     if (S.oniKind === 'red') return '君たちの 出目が おにを たおした！<br>だが あおおには こんなもんじゃない…';
-    if (practice) return `れんしゅうで ${oniName()}を たおした！<br>つぎは 君たちの サイコロで 本番だ！`;
     return `討伐確率${B.ONI[S.oniKind].rate}%を 君たちは こえた！<br>イカサマなし、全員で つかんだ 勝利！`;
   }
   function showResult() {
@@ -915,9 +918,9 @@
     // 1つ目の枠：見出しと2行のコメント（解放したときだけ、そのお知らせ）
     const news = unlocked ? `<span class="result-unlock">🔓 ${B.ONI[unlocked].name}に いどめるように なった！</span>` : '';
     $('result-text').innerHTML = `<b class="result-copy">${resultCopy(party)}</b>${news}`;
-    // 2つ目の枠：合計ダメージ｜ベスト、再読み取り回数、食べた数ランキング（「リアルサイコロ」の表示は出さない。手入力の試合だけ「れんしゅう」）
+    // 2つ目の枠：合計ダメージ｜ベスト、再読み取り回数、食べた数ランキング（「リアルサイコロ」「れんしゅう」の表示は出さない）
     $('result-dmg').innerHTML = `合計ダメージ <b>${record.dealt}</b><span class="sep">｜</span>ベスト <b class="best">${record.best}</b>${record.newBest && record.dealt > 0 ? '<em>こうしん！</em>' : ''}`;
-    $('result-fair').innerHTML = `<span>再読み取り回数 ${rereadCount}回</span>` + (practice ? '<em>れんしゅう</em>' : '');
+    $('result-fair').innerHTML = `<span>再読み取り回数 ${rereadCount}回</span>`;
     // 食べた数（その試合で出した目の合計）の順位。1位がMVP（同じ数なら複数人）。累計はブラウザに保存した数
     $('result-rank').innerHTML = '<div class="rk-head"><span>たべた数</span><span>今回</span><span>累計</span></div>' + B.ranking(S).map(x => {
       const mvp = x.rank === 1 && x.eaten > 0;
@@ -929,7 +932,7 @@
     if (next) $('btn-next').innerHTML = `▶ ${B.ONI.blue.name}に いどむ<small>討伐確率 ${B.ONI.blue.rate}%</small>`;
     if (AUTO) { // ヘッドレス確認用の出力
       const out = $('test-out');
-      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, practice, rereadCount, unlocked, dealt: S.dealt, record, ranking: B.ranking(S), log: testLog });
+      out.textContent = JSON.stringify({ oni: S.oniKind, winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, rereadCount, unlocked, dealt: S.dealt, record, ranking: B.ranking(S), log: testLog });
       document.title = 'DONE ' + S.winner;
     }
   }
