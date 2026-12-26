@@ -222,6 +222,7 @@
     if (c.kind === 'counter') return oniCounter();
     if (c.kind === 'rest') return oniRest();
     phase = 'wait';
+    $('btn-reset').disabled = false;
     stopReading();
     rowBackup = null; dispRound = S.round;
     renderAll();
@@ -237,6 +238,7 @@
   function pause(html) { $('stage-pause').hidden = false; $('stage-pause').innerHTML = html; }
   function busy(html) { // 演出中：ボタンを消してカメラ枠に一言
     phase = 'busy';
+    $('btn-reset').disabled = true; // 演出の途中では RESET できない
     stopReading();
     pause(html);
     setCmd('', []);
@@ -678,7 +680,8 @@
   const BRAWL = { 1: { ms: 1000, size: 0.8, hits: 4 }, 2: { ms: 1350, size: 0.95, hits: 6 }, 3: { ms: 1900, size: 1.12, hits: 9 } }; // 倍率ごとの長さ・煙の大きさ・ヒット数
   const HIT_WORDS = ['ドカ', 'バキ', 'ボカ', 'ドカ', 'ゴン'];
   async function brawlFx(run, o, orc, level) {
-    const { ms, size, hits } = BRAWL[level], R = orc.w * 0.46 * size, TAU = Math.PI * 2, cy = o.y + orc.h * 0.08;
+    const mH = document.querySelector('#party .member').offsetHeight; // 一行1人の高さ（鬼メタルのように小さい鬼でも煙は十分な大きさに）
+    const { ms, size, hits } = BRAWL[level], R = Math.max(orc.w, mH * 2.6) * 0.46 * size, TAU = Math.PI * 2, cy = Math.min(o.y + orc.h * 0.08, rectIn(document.querySelector('.oni-plate')).y - R * 0.95); // 小さい鬼（鬼メタル）でも煙がHPの枠にかぶらないよう上げる
     mark('anim_brawl', { level });
     const OUT = 240, rim = [], core = [];
     // 桃の形（t＝0〜2π。t＝0 が上のとがった先、π が下の丸いところ）。幅・高さは R の割合
@@ -879,6 +882,7 @@
   /* ---------- 勝敗 ---------- */
   function finish() {
     phase = 'over';
+    $('btn-reset').disabled = false;
     stopReading();
     renderAll(null);
     const party = S.winner === 'party', fled = S.why === 'flee';
@@ -939,6 +943,21 @@
   $('btn-next').onclick = () => { $('result').hidden = true; startBattle('blue'); };
   $('btn-again').onclick = () => { $('result').hidden = true; phase = 'off'; openRank(); };
   $('btn-title').onclick = () => { $('result').hidden = true; phase = 'off'; $('rank').hidden = true; show('screen-title'); };
+
+  // RESET：たたかいをやめて鬼えらびに戻る（確認してから。演出の途中は押せない）
+  const resetImg = $('btn-reset').querySelector('img');
+  $('btn-reset').addEventListener('pointerdown', () => { resetImg.src = 'assets/reset2.png?v=1'; });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('btn-reset').addEventListener(ev, () => setTimeout(() => { resetImg.src = 'assets/reset-button.png?v=1'; }, 120));
+  $('btn-reset').onclick = () => { if (phase === 'busy' || phase === 'off') return; $('reset-ask').hidden = false; };
+  $('reset-no').onclick = () => { $('reset-ask').hidden = true; };
+  $('reset-yes').onclick = () => {
+    $('reset-ask').hidden = true;
+    if (phase === 'busy' || phase === 'off') return;
+    mark('reset', { round: S && S.round });
+    stopReading(); $('manual').hidden = true; $('result').hidden = true; $('yaku-win').hidden = true;
+    phase = 'off';
+    openRank();
+  };
 
   // ヘッドレス確認用：自動でボタンを押す
   function autoClick(btn) {

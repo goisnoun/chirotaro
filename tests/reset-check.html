@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- 確認用：バトル画面の RESET（確認 → 鬼えらびに戻る・演出中は押せない・戻ったあと新しい対戦ができる） -->
+<meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
+<script>
+  const f = document.getElementById('f'), res = {};
+  f.src = '../index.html?manual&fast';
+  const d = () => f.contentDocument, q = s => d().querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(20); } throw new Error('timeout ' + fn); };
+  const btn = l => [...d().querySelectorAll('#cmd-list button')].find(b => b.textContent.includes(l));
+  const roll = async r => { (await until(() => btn('よみとる'))).click(); (await until(() => btn('目を入力'))).click(); r.forEach((v, k) => q(`#manual-rows button[data-k="${k}"][data-v="${v}"]`).click()); q('#manual-ok').click(); (await until(() => btn('たべる'))).click(); };
+  f.onload = async () => {
+    try {
+      q('#btn-start').click(); q('.rank-card[data-oni="red"]').click();
+      await roll([2, 3, 5]);
+      res.disabledWhileBusy = q('#btn-reset').disabled;
+      await until(() => btn('よみとる'));
+      res.enabledWhileWait = !q('#btn-reset').disabled;
+      q('#btn-reset').click(); res.askShown = !q('#reset-ask').hidden;
+      q('#reset-no').click(); res.noKeepsBattle = q('#reset-ask').hidden && !q('#screen-battle').hidden;
+      q('#btn-reset').click(); q('#reset-yes').click();
+      res.backToRank = !q('#screen-title').hidden && !q('#rank').hidden && q('#screen-battle').hidden;
+      q('.rank-card[data-oni="red"]').click(); await until(() => btn('よみとる'));
+      const S = f.contentWindow.__chiro.state; res.newBattle = { round: S.round, oniHp: S.oniHp, hp: S.hp, rolled: Object.keys(S.rolled).length, stat: q('#stat-rows').innerText.replace(/\s+/g, ' ') };
+      res.metalImg = null;
+    } catch (e) { res.error = String(e); }
+    document.getElementById('out').textContent = JSON.stringify(res);
+  };
+</script>

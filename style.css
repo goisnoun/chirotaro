@@ -101,7 +101,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .field {
   flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border-radius: 6px; container-type: size;
   background: #0a0716 50% 100% / cover no-repeat; image-rendering: pixelated;
-  --m: min(22.5cqh, 21.5cqw);  /* 一行1人の高さ（鬼はこの3.4倍） */
+  --m: min(22.5cqh, 21.5cqw);  /* 一行1人の高さ（鬼はこの3.1倍。鬼メタルは一行と同じくらい） */
 }
 /* 鬼ごとの背景（どれも縦長 900×1600。枠の幅に合わせ、地面の始まりが枠の真ん中より少し下に来る位置） */
 .field.red, .field.blue, .field.metal { background-position: 50% 35%; image-rendering: auto; }
@@ -110,8 +110,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .field.metal { background-image: url(assets/bg/bg-castle-throne.jpg?v=1); background-position: 50% 45%; } /* 鬼メタル：城内・玉座 */
 .round-tag { position: absolute; left: 8px; top: 6px; font-size: 13px; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, .5); border: 1px solid #777; z-index: 3; }
 
-.oni { position: absolute; left: 4px; bottom: 3%; width: calc(var(--m) * 3.4 * 0.936); display: flex; flex-direction: column; align-items: center; z-index: 1; }
-.oni img { width: 100%; height: calc(var(--m) * 3.4); object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .6)); transition: opacity .8s, filter .8s; }
+.oni { position: absolute; left: 4px; bottom: 3%; width: calc(var(--m) * 3.1 * 0.936); display: flex; flex-direction: column; align-items: center; z-index: 1; }
+.oni img { width: 100%; height: calc(var(--m) * 3.1); object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .6)); transition: opacity .8s, filter .8s; }
 .oni img.flash { filter: brightness(0) invert(1); }
 .oni.defeated img { opacity: .3; filter: grayscale(.6) brightness(.6); }
 .oni-plate { margin-top: -4px; width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 13px; color: #ffb3b3; background: rgba(5, 5, 15, .85); border: 2px solid #ddd; border-radius: 6px; white-space: nowrap; }
@@ -401,3 +401,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .oni-plate .hpbar, .party-hp .hpbar { flex: 0 0 30%; margin-left: auto; }
 .party-hp { gap: 6px; } .party-hp b { font-size: 17px; }
 @media (max-width: 375px) { .oni-plate, .party-hp { font-size: 12px; } .party-hp b { font-size: 16px; } .oni-plate .hpbar, .party-hp .hpbar { flex-basis: 28%; } }
+/* 鬼メタルは小さく（一行のキャラクターと同じくらい）。鬼の場所の真ん中、HPの枠のすぐ上 */
+.oni.metal img { width: calc(var(--m) * 1.35); height: calc(var(--m) * 1.35); }
+/* バトル画面の下の帯：メロン課長の吹き出し ＋ RESET */
+.bfoot { flex: 0 0 50px; display: flex; align-items: center; gap: 12px; padding: 0 4px; min-width: 0; }
+.bfoot .melon-banner { position: static; transform: none; flex: 1 1 0; min-width: 0; gap: 12px; }
+.bfoot .melon-banner:active { transform: translateY(2px); }
+.bfoot .melon-icon { width: 44px; height: 44px; }
+.bfoot .melon-bubble { height: 44px; flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 8px; font-size: min(15px, 3.9vw); border-width: 3px; border-radius: 16px; }
+.bfoot .melon-bubble::before { left: -13px; border-width: 8px 13px 8px 0; }
+.bfoot .melon-bubble::after { left: -8px; border-width: 5px 8px 5px 0; }
+.reset-btn { flex: 0 0 46px; width: 46px; height: 46px; padding: 0; border: 0; background: none; box-shadow: 0 0 0 3px #000; }
+.reset-btn img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.reset-btn:disabled { opacity: .45; }
+.reset-ask { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.reset-ask-box { padding: 18px 20px; text-align: center; font-size: 18px; line-height: 1.5; }
+.reset-ask-btns { display: flex; gap: 16px; margin-top: 14px; }
+.reset-ask-btns button { flex: 1; margin: 0; text-align: center; padding: 8px 14px; font-size: 17px; }
