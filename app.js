@@ -944,14 +944,11 @@
   $('btn-again').onclick = () => { $('result').hidden = true; phase = 'off'; openRank(); };
   $('btn-title').onclick = () => { $('result').hidden = true; phase = 'off'; $('rank').hidden = true; show('screen-title'); };
 
-  // RESET：たたかいをやめて鬼えらびに戻る（確認してから。演出の途中は押せない）
+  // RESET：たたかいをやめて すぐ鬼えらびに戻る（確認なし。演出の途中は押せない）
   const resetImg = $('btn-reset').querySelector('img');
   $('btn-reset').addEventListener('pointerdown', () => { resetImg.src = 'assets/reset2.png?v=1'; });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('btn-reset').addEventListener(ev, () => setTimeout(() => { resetImg.src = 'assets/reset-button.png?v=1'; }, 120));
-  $('btn-reset').onclick = () => { if (phase === 'busy' || phase === 'off') return; $('reset-ask').hidden = false; };
-  $('reset-no').onclick = () => { $('reset-ask').hidden = true; };
-  $('reset-yes').onclick = () => {
-    $('reset-ask').hidden = true;
+  $('btn-reset').onclick = () => { // 確認なしで、すぐ鬼えらびへ
     if (phase === 'busy' || phase === 'off') return;
     mark('reset', { round: S && S.round });
     stopReading(); $('manual').hidden = true; $('result').hidden = true; $('yaku-win').hidden = true;

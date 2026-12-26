@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 確認用：バトル画面の RESET（確認 → 鬼えらびに戻る・演出中は押せない・戻ったあと新しい対戦ができる） -->
+<!-- 確認用：バトル画面の RESET（確認なしで すぐ鬼えらびに戻る・演出中は押せない・戻ったあと新しい対戦ができる） -->
 <meta charset="utf-8"><style>body{margin:0}iframe{border:0;display:block}</style><iframe id="f" width="390" height="844"></iframe><pre id="out"></pre>
 <script>
   const f = document.getElementById('f'), res = {};
@@ -15,9 +15,7 @@
       res.disabledWhileBusy = q('#btn-reset').disabled;
       await until(() => btn('よみとる'));
       res.enabledWhileWait = !q('#btn-reset').disabled;
-      q('#btn-reset').click(); res.askShown = !q('#reset-ask').hidden;
-      q('#reset-no').click(); res.noKeepsBattle = q('#reset-ask').hidden && !q('#screen-battle').hidden;
-      q('#btn-reset').click(); q('#reset-yes').click();
+      q('#btn-reset').click(); // 確認なしで、すぐ鬼えらびへ
       res.backToRank = !q('#screen-title').hidden && !q('#rank').hidden && q('#screen-battle').hidden;
       q('.rank-card[data-oni="red"]').click(); await until(() => btn('よみとる'));
       const S = f.contentWindow.__chiro.state; res.newBattle = { round: S.round, oniHp: S.oniHp, hp: S.hp, rolled: Object.keys(S.rolled).length, stat: q('#stat-rows').innerText.replace(/\s+/g, ' ') };

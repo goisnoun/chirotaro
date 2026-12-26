@@ -372,7 +372,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .orange-btn small { display: block; font-size: 12px; }
 .result .melon-banner { position: static; transform: none; flex: none; }
 .result .melon-banner:active { transform: translateY(3px); }
-@media (max-height: 700px) { .result-dmg b { font-size: 20px; } .orange-btn { padding: 6px 12px; font-size: 16px; } .result-btns { gap: 12px; } .result .melon-icon { width: 46px; height: 46px; } .result .melon-bubble { height: 46px; } .result { gap: 7px; } }
+@media (max-height: 700px) { .result-dmg b { font-size: 20px; } .orange-btn { padding: 6px 12px; font-size: 16px; } .result-btns { gap: 12px; } .result { gap: 7px; } }
 /* ステータス行の数字：出目の合計（チェーンはこれで比べる）と ため を2段で */
 .st-sum { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
 .st-n { font-size: 14px; white-space: nowrap; }
@@ -415,8 +415,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .reset-btn { flex: 0 0 46px; width: 46px; height: 46px; padding: 0; border: 0; background: none; box-shadow: 0 0 0 3px #000; }
 .reset-btn img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .reset-btn:disabled { opacity: .45; }
-.reset-ask { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
-.reset-ask-box { padding: 18px 20px; text-align: center; font-size: 18px; line-height: 1.5; }
-.reset-ask-btns { display: flex; gap: 16px; margin-top: 14px; }
-.reset-ask-btns button { flex: 1; margin: 0; text-align: center; padding: 8px 14px; font-size: 17px; }
 @media (max-width: 340px) { .bfoot .melon-bubble { font-size: 11.5px; } .bfoot .melon-icon { width: 38px; height: 38px; } }
+/* 結果画面：うしろは透かさず黒ベタ。メロン課長はバトル画面と同じ左下の位置に固定 */
+.result { background: #000; padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 60px); }
+.result .melon-banner { position: absolute; left: 10px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 3px); transform: none; gap: 10px; }
+.result .melon-banner:active { transform: translateY(2px); }
+.result .melon-icon { width: 44px; height: 44px; }
+.result .melon-bubble { height: 44px; padding: 0 12px; font-size: min(14px, 3.6vw); border-width: 3px; border-radius: 16px; }
+.result .melon-bubble::before { left: -13px; border-width: 8px 13px 8px 0; }
+.result .melon-bubble::after { left: -8px; border-width: 5px 8px 5px 0; }
+.rk-no { white-space: nowrap; }
+@media (max-height: 700px) { .result { gap: 6px; padding-top: 8px; } .result-box { padding: 8px 12px; } .result-title { font-size: 24px; margin-bottom: 0; } .result-text { font-size: 14px; line-height: 1.45; }
+  .result-box.result-stats { padding: 8px 12px; } .result-dmg { margin-bottom: 2px; } .result-fair { margin-bottom: 4px; } .result-rank { margin-bottom: 4px; }
+  .rk-row { padding: 1px 10px; } .rk-row img, .result .rk-row.mvp img { height: 28px; } .result-btns { gap: 10px; } .orange-btn { padding: 5px 10px; } .orange-btn small { font-size: 11px; } }
+@media (max-height: 600px) { .result { padding-bottom: 10px; } .result .melon-banner { position: static; align-self: flex-start; } } /* とても小さい画面だけは、下まで送って見る形に */
+.result > .result-btns { margin-bottom: auto; } /* 吹き出しは左下に固定なので、枠とボタンは上下の真ん中に */

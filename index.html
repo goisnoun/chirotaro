@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 
@@ -97,13 +97,6 @@
     </div>
     <button id="btn-reset" class="reset-btn" aria-label="リセット（鬼えらびに もどる）"><img src="assets/reset-button.png?v=1" alt="RESET"></button>
   </div>
-  <!-- RESET の確認 -->
-  <div id="reset-ask" class="reset-ask" hidden>
-    <div class="reset-ask-box win">たたかいを やめて<br>鬼えらびに もどる？
-      <div class="reset-ask-btns"><button id="reset-yes" class="orange-btn">もどる</button><button id="reset-no" class="win-btn">つづける</button></div>
-    </div>
-  </div>
-
   <!-- 結果 -->
   <div id="result" class="result" hidden>
     <div class="result-box win">
@@ -122,7 +115,7 @@
       <button id="btn-again" class="orange-btn">▶ もういちど</button>
       <button id="btn-title" class="orange-btn">▶ タイトルへ</button>
     </div>
-    <!-- メロン課長の吹き出し（タイトルと同じ形）→ note -->
+    <!-- メロン課長の吹き出し（バトル画面と同じ左下の位置に固定）→ note -->
     <a class="melon-banner" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="隠しモードが遊べる裏技っす（noteを開く）">
       <img class="melon-icon" src="assets/melon-icon.png?v=1" alt="メロン課長">
       <span class="melon-bubble">隠しモードが遊べる裏技っす</span>
@@ -143,6 +136,6 @@
 <script src="vision.js?v=1"></script>
 <script src="rules.js?v=1"></script>
 <script src="battle.js?v=15"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
