@@ -41,6 +41,13 @@
     if (window.__chiro && window.__chiro.onMark) window.__chiro.onMark(e); // 確認用（tests/fx-peek.html）
   };
 
+  /* =================== 計測（Google Analytics 4。タグは index.html の head） =================== */
+  const GA_ONI = { red: 'akaoni', blue: 'aooni', metal: 'metal' }; // 計測で送る鬼の名前
+  function gaEvent(name, params) {
+    if (typeof gtag !== 'function') return; // タグがないときは何もしない
+    gtag('event', name, params);
+  }
+
   /* =================== 画面切り替え =================== */
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
@@ -145,6 +152,7 @@
     $('result').hidden = true; $('yaku-win').hidden = true; $('fx').innerHTML = '';
     show('screen-battle');
     mark('battle_start', { oni: S.oniKind, oniHp: S.oniHp });
+    gaEvent('game_start', { oni: GA_ONI[S.oniKind] });
     auraLv = 0; rows = {}; rowsRound = S.round; rowBackup = null; dispRound = S.round; taken = null;
     talk('', '');
     nextStep();
@@ -917,6 +925,10 @@
     for (const w of B.ORDER) record.total[w] = (+tot[w] || 0) + S.eaten[w];
     store.set(BEST_DMG_KEY, record.best); store.set(EATEN_KEY, record.total);
     mark('finish', { winner: S.winner, why: S.why, round: S.round, oniHp: S.oniHp, hp: S.hp, dealt: S.dealt, eaten: Object.assign({}, S.eaten), record, unlocked });
+    const gaOni = GA_ONI[S.oniKind];
+    if (party) gaEvent('game_win', { oni: gaOni, damage: S.dealt, turns: S.round });
+    else if (fled) gaEvent('oni_escape', { oni: gaOni });
+    else gaEvent('game_lose', { oni: gaOni, reason: S.why === 'reddango' ? 'aka_kibi' : 'hp' });
     $('stage-pause').hidden = false;
     $('stage-pause').innerHTML = party ? '🎉 しょうり！' : fled ? '💨 にげられた…' : '👹 まけ…';
     $('oni').classList.toggle('defeated', party);
