@@ -15,18 +15,17 @@
 <meta name="theme-color" content="#0b0b1a">
 <title>チロ太郎</title>
 <meta name="description" content="リアルのサイコロ3個とスマホで、ももたろう一行が鬼たいじ！">
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest?v=1">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <meta name="apple-mobile-web-app-title" content="チロ太郎">
-<link rel="stylesheet" href="install.css?v=2">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="install.css?v=3">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
 
 <!-- ===== タイトル ===== -->
 <section id="screen-title" class="screen">
-  <button type="button" class="install-top" data-install hidden><span aria-hidden="true">📲</span>ホームに<br>追加</button>
   <img class="title-shadow" src="assets/oni-metal-silhouette.png?v=1" alt="" aria-hidden="true" draggable="false">
   <div class="title-box">
     <p class="title-sub">リアルサイコロでガチ運バトル！</p>
@@ -44,10 +43,11 @@
   </div>
 
   <!-- 一番下：ほかのゲーム（ダイスきっず）へ -->
-  <a class="melon-banner kids" href="https://goisnoun.github.io/dicekids/" target="_blank" rel="noopener" aria-label="ほかのゲームは『ダイスきっず』へ！（ダイスきっずを開く）">
+  <a class="melon-banner kids" href="https://goisnoun.github.io/dicekids/" target="_blank" rel="noopener" aria-label="ほかのチンチロはこちらっす（ダイスきっずを開く）">
     <img class="melon-icon" src="assets/melon-icon.png?v=1" alt="メロン課長">
-    <span class="melon-bubble">ほかのゲームは『ダイスきっず』へ！</span>
+    <span class="melon-bubble"><span><span class="nb">ほかのチンチロは</span><span class="nb">こちらっす</span></span></span>
   </a>
+  <button type="button" class="install-home" data-install hidden><img src="assets/favicon.svg?v=2" alt="" width="34" height="34" draggable="false"><span>ホームに<br>追加</span></button>
 
   <!-- 裏技で鬼メタルを解放したときの知らせ -->
   <div id="unlock" class="unlock" hidden><div class="unlock-box win">🔓 なにかが めざめた…<small>鬼の えらぶ画面を みてみよう</small></div></div>
@@ -131,7 +131,7 @@
       <button id="btn-title" class="orange-btn">▶ タイトルへ</button>
     </div>
     <!-- メロン課長のもう1つの吹き出し：ホームに追加（install.js。追加できるときだけ出る） -->
-    <button type="button" class="melon-bubble install-say" data-install hidden>📲 ホームに追加で、通信なしで遊べるっす</button>
+    <button type="button" class="melon-bubble install-say" data-install hidden><img class="say-ico" src="assets/favicon.svg?v=2" alt="" width="20" height="20"> &nbsp;ホームに追加で、通信なしで遊べるっす</button>
     <!-- メロン課長の吹き出し（バトル画面と同じ左下の位置に固定）→ note -->
     <a class="melon-banner" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="隠しモードが遊べる裏技っす（noteを開く）">
       <img class="melon-icon" src="assets/melon-icon.png?v=1" alt="メロン課長">
@@ -185,7 +185,7 @@
 <script src="rules.js?v=1"></script>
 <script src="battle.js?v=15"></script>
 <script src="app.js?v=30"></script>
-<script src="install.js?v=2"></script>
+<script src="install.js?v=3"></script>
 <script src="offline.js?v=1"></script>
 </body>
 </html>

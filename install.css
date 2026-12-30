@@ -1,19 +1,21 @@
 /* 「ホームに追加」（install.js とセット。3つのゲームで共通。色は各ゲームの CSS の --in-* で決める） */
 [data-install][hidden] { display: none !important; }
-.install-top {
-  position: absolute; z-index: 5; right: max(6px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top));
-  display: grid; justify-items: center; gap: 1px; width: 58px; padding: 4px 0 6px; box-sizing: border-box; margin: 0; cursor: pointer; touch-action: manipulation;
+.install-home { /* タイトルの一番下、メロン課長の吹き出しの右 */
+  flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 48px; margin: 0; padding: 0 13px 0 9px; cursor: pointer; touch-action: manipulation;
   border: var(--in-border); border-radius: 14px; background: var(--in-bg); color: var(--in-ink); box-shadow: var(--in-shadow, 0 2px 4px #0005);
-  font-family: inherit; font-size: 11px; font-weight: bold; line-height: 1.2; letter-spacing: 0; text-align: center; text-shadow: none; white-space: nowrap;
+  font-family: inherit; font-size: 13px; font-weight: bold; line-height: 1.25; letter-spacing: 0; text-align: left; text-shadow: none; white-space: nowrap;
 }
-.install-top span { font-size: 20px; line-height: 1.1; }
-.install-top:active { transform: translateY(2px); }
-.install-top:focus-visible { outline: 3px solid #ff9f1a; outline-offset: 2px; }
+.install-home img { flex: none; display: block; width: 32px; height: 32px; border-radius: 0; box-shadow: none; }
+.install-home:active { transform: translateY(2px); }
+.install-home:focus-visible { outline: 3px solid #ff9f1a; outline-offset: 2px; }
+.say-ico { display: inline-block !important; width: 20px !important; height: 20px !important; border-radius: 0 !important; box-shadow: none !important; vertical-align: -4px; }
+@media (max-width: 350px) { .install-home { gap: 5px; padding: 0 8px 0 5px; font-size: 12px; } .install-home img { width: 28px; height: 28px; } }
 .install-guide {
   width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); margin: auto; padding: 18px 18px 16px; overflow: auto; box-sizing: border-box;
   border: var(--in-border); border-radius: 18px; background: var(--in-bg); color: var(--in-ink); text-align: left; font-size: 15px; line-height: 1.5;
 }
 .install-guide::backdrop { background: #000a; }
+.install-guide h2 img { width: 28px; height: 28px; vertical-align: -7px; }
 .install-guide h2 { margin: 0 0 12px; font-size: 18px; text-align: center; }
 .install-guide ol { list-style: none; counter-reset: in; margin: 0; padding: 0; display: grid; gap: 10px; }
 .install-guide li { counter-increment: in; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
@@ -25,6 +27,4 @@
 .install-btns button { min-height: 44px; border: 0; border-radius: 12px; font: inherit; font-weight: bold; cursor: pointer; }
 .install-close { background: var(--in-main); color: #fff; }
 .install-never { background: none; color: inherit; text-decoration: underline; font-size: 13px !important; }
-@media (max-height: 700px) { .install-top { width: 50px; padding: 3px 0 4px; border-radius: 12px; font-size: 10px; } }
-@media (max-height: 430px) { .install-top { display: flex; align-items: center; gap: 4px; width: auto; padding: 3px 9px; } .install-top br { display: none; } } /* 横向き */
 .install-guide .install-merit { margin: -6px 0 12px; text-align: center; font-size: 14px; font-weight: bold; }

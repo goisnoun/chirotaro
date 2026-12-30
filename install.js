@@ -27,7 +27,7 @@
       dialog = document.createElement('dialog');
       dialog.className = 'install-guide';
       dialog.setAttribute('aria-label', 'ホームに追加するには');
-      dialog.innerHTML = `<h2>📲 ホームに追加するには</h2><p class="install-merit">通信なしでも、アイコンからすぐ遊べるよ！</p><ol>${steps.map(s => `<li><div>${s}</div></li>`).join('')}</ol>`
+      dialog.innerHTML = `<h2><img src="assets/favicon.svg?v=2" alt=""> ホームに追加するには</h2><p class="install-merit">通信なしでも、アイコンからすぐ遊べるよ！</p><ol>${steps.map(s => `<li><div>${s}</div></li>`).join('')}</ol>`
         + '<p>追加したら、はじめの1回はネットにつながる所で開いてね。</p>'
         + '<div class="install-btns"><button type="button" class="install-close">とじる</button><button type="button" class="install-never">追加した／もう出さない</button></div>';
       dialog.querySelector('.install-close').onclick = () => dialog.close();
