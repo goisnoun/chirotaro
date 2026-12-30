@@ -79,12 +79,15 @@ self.addEventListener('message', e => {
   if (d.type !== 'warm' || !Array.isArray(d.urls)) return;
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    for (const u of d.urls) {
-      if (!sameOrigin(u)) continue;
-      const req = new Request(new URL(u, self.location.href).href);
-      if (await cache.match(req)) continue;
-      try { await store(cache, req, await fetch(req)); } catch (err) { /* 届かなければ次の機会に */ }
-    }
+    const rest = d.urls.filter(sameOrigin);
+    const worker = async () => { // 6つ同時に取る（1つずつだと、開いてすぐ閉じたときに保存しきれない）
+      while (rest.length) {
+        const req = new Request(new URL(rest.shift(), self.location.href).href);
+        if (await cache.match(req)) continue;
+        try { await store(cache, req, await fetch(req)); } catch (err) { /* 届かなければ次の機会に */ }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
     if (e.source) e.source.postMessage({ type: 'warm-done' });
   })());
 });
