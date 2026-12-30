@@ -527,3 +527,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes pm-flash-pink { 50% { color: #ff5fae; } }
 .m-bonus { color: #ffb0d8; text-shadow: 0 0 10px rgba(255, 90, 175, 1), 0 0 3px #fff; }
 .st-n:not(.tame) { color: #ff9fd0; } /* 目の合計（チェーンで比べる数＝桃パワー）はピンク */
+
+/* タイトルの一番下：ダイスきっずへの吹き出し（48px）。チロモンの吹き出しはその1段上 */
+#screen-title > .melon-banner.kids .melon-icon, #screen-title > .melon-banner.kids .melon-bubble { height: 48px; }
+#screen-title > .melon-banner.kids .melon-icon { width: 48px; }
+#screen-title > .melon-banner.kids .melon-bubble { font-size: min(15px, 3.9vw); }
+#screen-title > .melon-banner.upper { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 3px + 48px + 12px); }
+#screen-title > .title-box { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 3px + 48px + 12px + 44px + 14px); }
+/* 背の低い画面では、ロゴと4人を小さくして、ボタンと吹き出しが重ならないようにする */
+@media (max-height: 700px) {
+  #screen-title > .title-box { padding-top: 8px; gap: 3px; }
+  #screen-title .title-logo img { max-height: 15dvh; }
+  #screen-title .title-art { margin: 4px 0 2px; }
+  #screen-title .title-art .t-party img { height: 11dvh; }
+  #screen-title .title-box .win-btn { margin: 5px 0; }
+}
