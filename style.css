@@ -533,3 +533,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #screen-title > .melon-banner.kids .melon-icon { width: 48px; }
 #screen-title > .melon-banner.kids .melon-bubble { font-size: min(15px, 3.9vw); }
 #screen-title > .title-box { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 3px + 48px + 14px); }
+
+/* ===== ホームに追加（色は install.css が使う） ===== */
+:root { --in-bg: #1c2f9e; --in-ink: #fff; --in-main: #f07c12; --in-border: 3px solid #fff; }
+/* 結果：メロン課長の吹き出しの上に、もう1つの吹き出し */
+.result .install-say { position: absolute; left: 64px; bottom: calc(max(6px, env(safe-area-inset-bottom)) + 55px); margin: 0; font-family: inherit; cursor: pointer; }
+.result .install-say:active { transform: translateY(2px); }
+.result:has(.install-say:not([hidden])) { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 112px); }
+@media (max-height: 600px) { .result .install-say { position: relative; left: auto; bottom: auto; align-self: flex-start; margin-left: 54px; flex: none; } .result:has(.install-say:not([hidden])) { padding-bottom: 10px; } }
+@media (max-width: 380px) and (max-height: 700px) { #screen-title:has(.install-top:not([hidden])) .title-sub { padding-right: 52px; } } /* 小さい画面で、右上のボタンと見出しが重ならないように */
+@media (max-width: 345px) { .result .install-say { padding: 0 8px; font-size: 10.5px; } } /* とても細い画面 */

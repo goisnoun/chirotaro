@@ -132,6 +132,9 @@
 
   // 赤・青は一行の方を向くよう左右反転した絵。鬼メタルは正面の絵のまま
   const ONI_IMG = { blue: 'assets/oni/oni-blue-flipped.png?v=2', red: 'assets/oni/oni-red-flipped.png?v=2', metal: 'assets/oni/oni-metal-transparent.png?v=1' };
+  // 通信なしで遊べるように保存する絵のうち、画面を開いただけでは読み込まれないもの（offline.js が使う）
+  window.OFFLINE_IMAGES = [...Object.values(ONI_IMG), 'assets/reset2.png?v=1',
+    ...[B.HERO].concat(B.PARTY).flatMap(p => ['side-1', 'side-2', 'front-1', 'front-2'].map(k => `assets/sprites/${p.sprite}-${k}.png`))];
   const oniName = () => B.nameOf('oni', S ? S.oniKind : 'blue');
   let dispParty = 0;         // 画面に出している一行の共有HP（鬼の反撃が当たった瞬間に減らす）
   // 公正さの記録（結果画面に出す）：読み取れた目を捨てて読み直した回数
