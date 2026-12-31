@@ -547,3 +547,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #screen-title:has(.install-home:not([hidden])) > .melon-banner.kids .melon-bubble { padding: 0 13px; font-size: 14px; line-height: 1.25; }
 #screen-title:has(.install-home:not([hidden])) > .melon-banner.kids .nb { display: block; }
 @media (max-width: 350px) { #screen-title:has(.install-home:not([hidden])) > .melon-banner.kids .melon-bubble { padding: 0 8px; font-size: 12.5px; } }
+
+/* ===== 一行の負け（app.js の defeatFx）。.field.lost は演出のあと、次の対戦まで残る形 ===== */
+.dusk, .field.lost::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse at 40% 60%, rgba(120, 10, 10, .55), rgba(10, 0, 8, .88) 75%); }
+.field.lost .member .spr { transform: translate(0, 22%) rotate(-90deg); filter: brightness(.55) grayscale(.85); }
+.field.lost .oni img { transform: scale(1.1); filter: drop-shadow(0 0 5px #ff2a1a) drop-shadow(0 0 16px #ff2a1a); transition: none; }
+.fx-white { inset: 0; background: #fff; z-index: 13; opacity: 0; }
+.fx-kapow.doom { font-size: min(68px, 17cqw, 34cqh); z-index: 14; }
+.fx-kapow.laugh { font-size: min(40px, 10.5cqw, 24cqh); }

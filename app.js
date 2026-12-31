@@ -514,6 +514,7 @@
       talk('あかい きびだんご', `<span class="talk-dice">${ev.dice.map(die).join('')}</span>が そろってしまった…`);
       await yakuWindow('あかい きびだんご！', true);
       await anim($('oni-img'), [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 700);
+      await defeatFx();
     }
     nextStep();
   }
@@ -532,6 +533,7 @@
       const m = rectIn(document.querySelector(`#party .member[data-id="${ev.sleeps}"] .spr`));
       await pop('💤つぎは おやすみ', 'note', 0, { x: m.x - m.w, y: m.cy });
     }
+    if (S.over) await defeatFx();
     nextStep();
   }
 
@@ -892,6 +894,49 @@
     const flash = on => sprs.forEach(m => m.classList.toggle('flash', on));
     flash(true); await wait(90); flash(false); await wait(60); flash(true); await wait(90); flash(false);
     await Promise.all(ps);
+  }
+
+  // 一行の負け（約3秒。タップで飛ばせる）：あたりが暗くなり、鬼がふくれ上がって構える → 突っ込んで「ドゴォ！」→ 一行が吹き飛んで倒れる → 鬼が笑う
+  // 倒れた姿と暗い背景は .field.lost（style.css）が受け持つ。次の対戦の startBattle が field の class を付け直すので、そこで元に戻る
+  async function defeatFx() {
+    mark('anim_defeat', { why: S.why });
+    const f = $('field'), oi = $('oni-img'), sprOf = id => document.querySelector(`#party .member[data-id="${id}"] .spr`);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, made = [], add = (...a) => { const e = el(...a); made.push(e); return e; };
+    let on = true;
+    const play = async () => {
+      const o = oniBody(), p = rectIn($('party')), dx = Math.max(0, p.x - (o.r.x + o.r.w) + p.w * 0.7), RED = 'drop-shadow(0 0 5px #ff2a1a) drop-shadow(0 0 16px #ff2a1a)', DARK = 'drop-shadow(0 0 0 #ff2a1a) drop-shadow(0 0 0 #ff2a1a)';
+      const dusk = document.createElement('div'); dusk.className = 'dusk'; f.appendChild(dusk); made.push(dusk);
+      anim(dusk, [{ opacity: 0 }, { opacity: 1 }], 500);
+      if (calm) return wait(900); // 動きを減らす設定：暗くなって倒れるだけ
+      // 1. ふくれ上がって、ふりかぶる
+      await anim(oi, [{ transform: 'none', filter: DARK }, { transform: 'translateY(-5%) scale(1.14)', filter: RED, offset: 0.55 }, { transform: 'translate(-7%, -9%) scale(1.2) rotate(-8deg)', filter: RED }], 900, { easing: 'ease-in-out' });
+      await wait(160); if (!on) return; // ひと呼吸ためる
+      // 2. 突っ込んで一撃
+      await anim(oi, [{ transform: 'translate(-7%, -9%) scale(1.2) rotate(-8deg)', filter: RED }, { transform: `translate(${dx}px, 0) scale(1.24) rotate(9deg)`, filter: RED }], 150, { easing: 'ease-in' });
+      if (!on) return;
+      const flash = add('fx-white', 0, 0); anim(flash, [{ opacity: .9 }, { opacity: 0 }], 320);
+      $('screen-battle').animate([0, -14, 14, -10, 8, -4, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 7 : -5 * Math.sign(x)}px)` })), { duration: T(600) });
+      const boom = add('fx-kapow red doom', f.clientWidth * 0.5, f.clientHeight * 0.3, 'ドゴォ！'), at = 'translate(-50%,-50%) rotate(-9deg) skewX(-10deg)';
+      anim(boom, [{ transform: `${at} scale(.3)`, opacity: 0 }, { transform: `${at} scale(1.25)`, opacity: 1, offset: 0.18 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.32 }, { transform: `${at} scale(1)`, opacity: 1, offset: 0.8 }, { transform: `${at} scale(1.1)`, opacity: 0 }], 950, { easing: 'linear' });
+      // 3. 一行が吹き飛んで、その場に倒れる（桃太郎は最後）。終わりの形は .field.lost と同じにする
+      const falls = [...B.ORDER, B.HERO.id].map((id, k) => anim(sprOf(id), [{ transform: 'none', filter: 'brightness(1) grayscale(0)' }, { transform: 'translate(-30%, -55%) rotate(-200deg)', filter: 'brightness(1) grayscale(0)', offset: 0.4, easing: 'ease-in' },
+        { transform: 'translate(0, 22%) rotate(-450deg)', filter: 'brightness(.8) grayscale(.5)', offset: 0.78 }, { transform: 'translate(0, 12%) rotate(-450deg)', filter: 'brightness(.7) grayscale(.7)', offset: 0.88 }, { transform: 'translate(0, 22%) rotate(-450deg)', filter: 'brightness(.55) grayscale(.85)' }], 760, { delay: T(k * 90), easing: 'ease-out' }));
+      const back = anim(oi, [{ transform: `translate(${dx}px, 0) scale(1.24) rotate(9deg)`, filter: RED }, { transform: `translate(${dx}px, 0) scale(1.24) rotate(9deg)`, filter: RED, offset: 0.35 }, { transform: 'scale(1.1)', filter: RED }], 700, { easing: 'ease-in-out' });
+      await Promise.all(falls.concat(back)); if (!on) return;
+      // 4. 高笑い
+      const ha = add('fx-kapow doom laugh', o.x + o.r.w * 0.12, Math.max(34, o.r.y + o.r.h * 0.06), 'ガハハハ！'), ht = 'translate(-50%,-50%) rotate(-5deg)';
+      const half = ha.offsetWidth / 2; // 左で切れないように。体の小さい鬼メタルは、顔にかぶらないよう右横へ
+      if (S.oniKind === 'metal') { ha.style.left = o.r.x + o.r.w * 1.15 + half + 'px'; ha.style.top = o.y + 'px'; } else ha.style.left = Math.max(half + 6, o.r.x + o.r.w * 0.12) + 'px';
+      anim(ha, [{ transform: `${ht} scale(.4)`, opacity: 0 }, { transform: `${ht} scale(1.1)`, opacity: 1, offset: 0.15 }, { transform: `${ht} scale(1)`, opacity: 1, offset: 0.85 }, { transform: `${ht} scale(1)`, opacity: 0 }], 1000, { easing: 'linear' });
+      await anim(oi, [0, 1, 0, 1, 0, 1, 0].map(u => ({ transform: `translateY(${-4 * u}%) scale(${1.1 + 0.03 * u})`, filter: RED })), 1000, { easing: 'ease-in-out' });
+    };
+    let skip; const tapped = new Promise(res => { skip = res; });
+    f.addEventListener('click', skip);
+    await Promise.race([play(), tapped]);
+    on = false; f.removeEventListener('click', skip);
+    f.classList.add('lost'); // 終わりの形に固定してから、動きを外す
+    for (const e of [oi, ...document.querySelectorAll('#party .spr')]) e.getAnimations().forEach(a => a.cancel());
+    made.forEach(e => e.remove());
   }
 
   // 鬼メタルが逃げる：びくっと跳ねて、砂けむりを残して左へ走り去る（そのまま消えたまま）
